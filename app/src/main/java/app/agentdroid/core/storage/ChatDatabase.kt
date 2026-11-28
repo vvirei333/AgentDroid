@@ -2,6 +2,7 @@ package app.agentdroid.core.storage
 
 import androidx.room.Dao
 import androidx.room.Database
+import androidx.room.Delete
 import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
@@ -76,6 +77,9 @@ interface MessageDao {
 
     @Update
     suspend fun update(message: MessageEntity)
+
+    @Delete
+    suspend fun delete(message: MessageEntity)
 }
 
 @Database(entities = [SessionEntity::class, MessageEntity::class, AuditEvent::class], version = 2, exportSchema = true)

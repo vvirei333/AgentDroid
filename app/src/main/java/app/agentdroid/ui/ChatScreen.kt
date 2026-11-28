@@ -35,6 +35,8 @@ import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -72,6 +74,9 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
     val confirmation by viewModel.confirmation.collectAsState()
     val sessions by viewModel.sessions.collectAsState()
     var showSessions by remember { mutableStateOf(false) }
+    var renameTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    var deleteTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
+    val shareContext = androidx.compose.ui.platform.LocalContext.current
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
@@ -123,7 +128,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
         )
     }
 
-    // Session switcher (M7-lite).
+    // Session switcher (M7-lite) + rename/delete dialogs (polish).
     if (showSessions) {
         ModalBottomSheet(onDismissRequest = { showSessions = false }) {
             Text(
@@ -159,13 +164,55 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { viewModel.deleteSession(session.id) }) {
+                        IconButton(onClick = {
+                            renameTarget = session.id to session.title
+                        }) {
+                            Icon(Icons.Filled.Edit, contentDescription = "Rename session")
+                        }
+                        IconButton(onClick = { deleteTarget = session.id to session.title }) {
                             Icon(Icons.Filled.Delete, contentDescription = "Delete session")
                         }
                     }
                 }
             }
         }
+    }
+
+    renameTarget?.let { (id, title) ->
+        var newTitle by remember(title) { mutableStateOf(title) }
+        AlertDialog(
+            onDismissRequest = { renameTarget = null },
+            title = { Text("Rename session") },
+            text = {
+                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, singleLine = true)
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.renameSession(id, newTitle)
+                    renameTarget = null
+                }) { Text("Save") }
+            },
+            dismissButton = {
+                TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
+            },
+        )
+    }
+
+    deleteTarget?.let { (id, title) ->
+        AlertDialog(
+            onDismissRequest = { deleteTarget = null },
+            title = { Text("Delete session?") },
+            text = { Text("\"$title\" and all of its messages will be removed permanently.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.deleteSession(id)
+                    deleteTarget = null
+                }) { Text("Delete") }
+            },
+            dismissButton = {
+                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+            },
+        )
     }
 
     // Auto-scroll to the newest message while streaming.
@@ -193,6 +240,20 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             )
             IconButton(onClick = { showSessions = true }) {
                 Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Sessions")
+            }
+            IconButton(onClick = {
+                val text = viewModel.exportCurrentChat()
+                if (!text.isNullOrBlank()) {
+                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+                    }
+                    shareContext.startActivity(
+                        android.content.Intent.createChooser(send, "Share chat")
+                    )
+                }
+            }) {
+                Icon(Icons.Default.Share, contentDescription = "Export chat")
             }
             IconButton(onClick = { viewModel.newSession() }) {
                 Icon(Icons.Filled.Add, contentDescription = "New chat")
@@ -240,6 +301,12 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                     showTypingIndicator = state.streaming && isLast &&
                         message.role == "assistant" && message.text.isEmpty(),
                 )
+                if (isLast && !state.streaming && viewModel.lastReplyFailed()) {
+                    TextButton(
+                        onClick = { viewModel.retryLast() },
+                        modifier = Modifier.padding(start = 16.dp),
+                    ) { Text("↻ Retry") }
+                }
             }
         }
 
@@ -281,6 +348,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
 private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = false) {
     val isUser = message.role == "user"
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    val view = androidx.compose.ui.platform.LocalView.current
     var copied by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier.fillMaxWidth(),
@@ -299,6 +367,7 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
                         if (message.text.isNotEmpty()) {
                             clipboard.setText(AnnotatedString(message.text))
                             copied = true
+                            view?.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS)
                         }
                     },
                 ),

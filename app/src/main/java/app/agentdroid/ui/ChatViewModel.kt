@@ -153,6 +153,47 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun renameSession(id: Long, title: String) {
+        val trimmed = title.trim()
+        if (trimmed.isEmpty()) return
+        viewModelScope.launch { db.sessionDao().rename(id, trimmed.take(64)) }
+    }
+
+    /** Builds the current chat as plain text for the system share sheet. */
+    fun exportCurrentChat(): String? {
+        val sessionId = _currentSessionId.value ?: return null
+        val session = kotlinx.coroutines.runBlocking { db.sessionDao().byId(sessionId) } ?: return null
+        val sb = StringBuilder("AgentDroid — ${session.title}\n\n")
+        _uiState.value.messages.forEach {
+            sb.append(if (it.role == "user") "You: " else "Agent: ")
+                .append(it.text.replace('\n', ' ')).append('\n')
+        }
+        return sb.toString()
+    }
+
+    /**
+     * Retries the last exchange: removes the failed assistant reply and the
+     * matching user message, then re-sends the same prompt.
+     */
+    fun retryLast() {
+        val sessionId = _currentSessionId.value ?: return
+        viewModelScope.launch {
+            val messages = db.messageDao().forSessionOnce(sessionId)
+            val lastUser = messages.lastOrNull { it.role == "user" } ?: return@launch
+            // Remove trailing messages after the last user message (failed attempt).
+            messages.filter { it.id > lastUser.id }.forEach { db.messageDao().delete(it) }
+            db.messageDao().delete(lastUser)
+            send(lastUser.text)
+        }
+    }
+
+    /** True when the last assistant message is an error — drives the Retry chip. */
+    fun lastReplyFailed(): Boolean {
+        val messages = _uiState.value.messages
+        val last = messages.lastOrNull() ?: return false
+        return last.role == "assistant" && last.text.contains("⚠️")
+    }
+
     /**
      * Tool loading. The fs tools are resolved REFLECTIVELY: if the optional
      * module :tools:fs is excluded from the build, the provider class does
