@@ -70,7 +70,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = ChatSettings(application)
     private val secrets = ApiSecretStore(application)
     private val permissions = PermissionManager.get(application)
-    private val toolRegistry = ToolRegistry(loadTools(application))
+    val toolRegistry = ToolRegistry(loadTools(application))
     private val audit = AuditLog(db.auditDao())
     private val client = FfiChatClient(settings, secrets, toolRegistry)
 
@@ -95,10 +95,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // Kotlin object: methods live on the INSTANCE, not on the class.
             val instance = providerClass.getDeclaredField("INSTANCE").get(null)
             val provide = providerClass.getDeclaredMethod(
-                "provide", Context::class.java, kotlin.jvm.functions.Function0::class.java,
+                "provide",
+                Context::class.java,
+                kotlin.jvm.functions.Function0::class.java,
+                kotlin.jvm.functions.Function1::class.java,
             )
             @Suppress("UNCHECKED_CAST")
-            val fsTools = provide.invoke(instance, context, { permissions.grantedTree() }) as List<Tool>
+            val fsTools = provide.invoke(
+                instance, context,
+                { permissions.grantedTree() },
+                { label: String -> permissions.findTreeByLabel(label) },
+            ) as List<Tool>
             tools += fsTools
             AppLog.i("ChatViewModel", "fs tools registered: ${fsTools.map { it.name }}")
         } catch (e: ClassNotFoundException) {

@@ -58,6 +58,8 @@ data class ToolPolicy(val grant: Grant, val scopes: Set<String> = emptySet())
  */
 class PermissionManager(context: Context) {
 
+    private val appContext = context.applicationContext
+
     private val prefs: SharedPreferences =
         context.getSharedPreferences("agentdroid_permissions", Context.MODE_PRIVATE)
 
@@ -99,15 +101,53 @@ class PermissionManager(context: Context) {
         }
     }
 
-    /** Current granted tree (single-tree model). Null = none granted. */
+    /** Current default granted tree (the most recently granted). Null = none. */
     fun grantedTree(): Uri? = treeUris.lastOrNull()
+
+    /** All granted trees. Each grant is one directory — per-directory scopes. */
+    fun listTreeGrants(): List<Uri> = synchronized(treeUris) { treeUris.toList() }
+
+    /** Finds a granted tree whose decoded path ends with [labelSuffix]. */
+    fun findTreeByLabel(labelSuffix: String): Uri? {
+        val wanted = labelSuffix.trimEnd('/').lowercase()
+        return listTreeGrants().lastOrNull { uri ->
+            treePath(uri).lowercase().endsWith(wanted)
+        }
+    }
+
+    /** Human-readable path of a tree URI, e.g. "Download/AgentDroid". */
+    fun treePath(uri: Uri): String =
+        java.net.URLDecoder.decode(
+            uri.toString().substringAfter("tree/", ""), Charsets.UTF_8.name(),
+        ).trimEnd('/')
+
+    /** Revokes ONE granted directory (per-directory scope revocation). */
+    fun revokeTree(uri: Uri) {
+        synchronized(treeUris) {
+            treeUris.removeAll { it.toString() == uri.toString() }
+            prefs.edit().putStringSet(KEY_TREES, treeUris.map { it.toString() }.toSet()).apply()
+        }
+        runCatching {
+            appContext.contentResolver.releasePersistableUriPermission(
+                uri,
+                android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+            )
+        }
+    }
 
     fun revokeTrees() {
         synchronized(treeUris) { treeUris.clear() }
         prefs.edit().remove(KEY_TREES).apply()
     }
 
-    fun listTreeGrants(): List<Uri> = synchronized(treeUris) { treeUris.toList() }
+    /** Resets every tool policy to ASK and disables all capabilities. */
+    fun revokeAllTrust(knownTools: List<String>, capabilities: List<String>) {
+        knownTools.forEach { setPolicy(it, ToolPolicy(Grant.ASK)) }
+        sessionGrants.clear()
+        capabilities.forEach { setCapabilityEnabled(it, false) }
+        revokeTrees()
+    }
 
     // -- Capability switches (platform-side, e.g. MediaStore Downloads) ----
 

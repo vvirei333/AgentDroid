@@ -1,11 +1,11 @@
 package app.agentdroid.ui
 
 import android.app.Application
-import android.net.Uri
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -17,45 +17,70 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import app.agentdroid.core.model.RiskLevel
+import app.agentdroid.core.model.Tool
 import app.agentdroid.permission.Grant
 import app.agentdroid.permission.PermissionManager
+import app.agentdroid.permission.Preset
 import app.agentdroid.permission.ToolPolicy
+import app.agentdroid.permission.TrustPresets
 
 /**
- * Autonomous Mode / trusted permissions screen (M4).
+ * Autonomous Mode / trusted permissions screen (M4+M5).
  *
- * Shows per-tool grant policies, granted SAF directories with revoke, and
- * platform capability switches (MediaStore Downloads). Every change here is
- * user-driven; the model has no path into this screen.
+ * M5 additions: per-directory grants with individual revoke, batch trust
+ * presets with FULL preview before apply, and a one-tap "revoke everything"
+ * — also previewed. No preset can grant Sensitive tools persistently.
  */
 @Composable
-fun TrustSection() {
+fun TrustSection(knownTools: List<Tool>) {
     val context = LocalContextApplication()
     val permissions = remember { PermissionManager.get(context) }
     var revision by remember { mutableStateOf(0) } // force recompose on edits
 
+    // Preview state: shown as a dialog before anything is applied.
+    var previewLines by remember { mutableStateOf<List<String>?>(null) }
+    var previewTitle by remember { mutableStateOf("") }
+    var previewAction by remember { mutableStateOf<(() -> Unit)?>(null) }
+
     Text("Autonomous Mode", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp))
     Text(
-        "Set trust boundaries per tool. The agent works inside them without " +
-            "repeated confirmations. Grants are scoped: file tools can only " +
-            "touch granted directories, Downloads tool — the Downloads collection.",
+        "Set trust boundaries per tool and per directory. The agent works inside " +
+            "them without repeated confirmations. Revoke anything at any time.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
-    val tools = listOf(
-        "get_device_info",
-        "fs_list",
-        "fs_read",
-        "fs_create",
-        "downloads_create",
-    )
+    // -- Batch presets (M5) ---------------------------------------------------
+
+    Text("Trust presets", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    Row {
+        Preset.entries.forEach { preset ->
+            TextButton(onClick = {
+                previewTitle = "Apply preset: ${preset.name.lowercase().replaceFirstChar { it.uppercase() }}"
+                previewLines = TrustPresets.describe(preset)
+                    .let { listOf(it, "") } +
+                    TrustPresets.policies(preset, knownTools.map { it.name })
+                        .map { "• ${it.first} → ${describeGrant(it.second)}" } +
+                    listOf("", "Sensitive tools always require confirmation regardless.")
+                previewAction = {
+                    TrustPresets.policies(preset, knownTools.map { it.name }).forEach { (tool, grant) ->
+                        permissions.setPolicy(tool, ToolPolicy(grant))
+                    }
+                    revision++
+                }
+            }) { Text(preset.name.lowercase().replaceFirstChar { it.uppercase() }) }
+        }
+    }
+
+    // -- Per-tool grants ------------------------------------------------------
+
     Text("Tool grants", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
-    tools.forEach { tool ->
-        val policy = remember(revision) { permissions.getPolicy(tool) }
+    knownTools.forEach { tool ->
+        val policy = remember(revision, tool.name) { permissions.getPolicy(tool.name) }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(tool, style = MaterialTheme.typography.bodyMedium)
+                Text(tool.name, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     describeGrant(policy.grant),
                     style = MaterialTheme.typography.labelSmall,
@@ -63,27 +88,43 @@ fun TrustSection() {
                 )
             }
             TextButton(onClick = {
-                permissions.setPolicy(tool, ToolPolicy(nextGrant(policy.grant)))
+                permissions.setPolicy(tool.name, ToolPolicy(nextGrant(policy.grant)))
                 revision++
             }) { Text("Change") }
         }
     }
+
+    // -- Granted directories (per-directory scopes, M5) -----------------------
 
     Text("Granted directories (SAF)", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
     val trees = remember(revision) { permissions.listTreeGrants() }
     if (trees.isEmpty()) {
         Text("None granted", style = MaterialTheme.typography.bodySmall)
     } else {
-        trees.forEach { uri: Uri ->
+        trees.forEach { uri ->
             Row(modifier = Modifier.fillMaxWidth()) {
-                Text(shortUri(uri), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(treeLabel(permissions, uri), style = MaterialTheme.typography.bodySmall)
+                    Text(
+                        "fs tools can read and write here",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 TextButton(onClick = {
-                    permissions.revokeTrees()
-                    revision++
+                    previewTitle = "Revoke directory"
+                    previewLines = listOf("Revoke access to '${treeLabel(permissions, uri)}'? " +
+                        "fs tools will no longer reach it.")
+                    previewAction = {
+                        permissions.revokeTree(uri)
+                        revision++
+                    }
                 }) { Text("Revoke") }
             }
         }
     }
+
+    // -- Platform capabilities --------------------------------------------------
 
     Text("Platform capabilities", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
     val downloadsEnabled = remember(revision) { permissions.isCapabilityEnabled("downloads_mediastore") }
@@ -101,7 +142,53 @@ fun TrustSection() {
             revision++
         })
     }
+
+    // -- Revoke everything (M5) --------------------------------------------------
+
+    TextButton(onClick = {
+        previewTitle = "Revoke all trust"
+        previewLines = listOf(
+            "This resets ALL tool grants to \"Confirm each time\",",
+            "revokes ALL granted directories, and disables ALL capabilities.",
+            "",
+            "The agent will ask for confirmation on the next action.",
+        )
+        previewAction = {
+            permissions.revokeAllTrust(
+                knownTools.map { it.name },
+                listOf("downloads_mediastore"),
+            )
+            revision++
+        }
+    }, modifier = Modifier.padding(top = 8.dp)) { Text("Revoke all trust") }
+
+    // -- Preview dialog -----------------------------------------------------------
+
+    previewLines?.let { lines ->
+        AlertDialog(
+            onDismissRequest = { previewLines = null; previewAction = null },
+            title = { Text(previewTitle) },
+            text = {
+                Column {
+                    lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    previewAction?.invoke()
+                    previewLines = null
+                    previewAction = null
+                }) { Text("Apply") }
+            },
+            dismissButton = {
+                TextButton(onClick = { previewLines = null; previewAction = null }) { Text("Cancel") }
+            },
+        )
+    }
 }
+
+private fun treeLabel(permissions: PermissionManager, uri: android.net.Uri): String =
+    permissions.treePath(uri).ifBlank { uri.toString() }
 
 private fun describeGrant(g: Grant): String = when (g) {
     Grant.ASK -> "Confirm each time"
@@ -116,10 +203,6 @@ private fun nextGrant(current: Grant): Grant = when (current) {
     Grant.DENY -> Grant.ASK
     Grant.ALLOW_SESSION -> Grant.ALLOW_PERSISTENT
 }
-
-private fun shortUri(uri: Uri): String =
-    java.net.URLDecoder.decode(uri.toString(), Charsets.UTF_8.name())
-        .replace("content://com.android.externalstorage.documents/tree/", "")
 
 @Composable
 private fun LocalContextApplication(): Application {

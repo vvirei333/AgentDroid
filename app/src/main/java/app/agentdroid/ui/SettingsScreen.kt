@@ -119,6 +119,9 @@ fun SettingsScreen() {
             Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
         }
 
-        TrustSection()
+        // Same Activity-scoped ViewModel as the chat: its registry holds the
+        // tool list (fs tools included only when the module is in the build).
+        val chatViewModel: ChatViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
+        TrustSection(knownTools = chatViewModel.toolRegistry.all())
     }
 }

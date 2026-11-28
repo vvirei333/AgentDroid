@@ -19,6 +19,7 @@ class FsToolsNegativeTest {
     private fun provider() = FsToolsProvider.provide(
         androidx.test.core.app.ApplicationProvider.getApplicationContext(),
         noTreeProvider,
+        { null },
     )
 
     @Test
@@ -26,7 +27,7 @@ class FsToolsNegativeTest {
         val tool = provider().first { it.name == "fs_list" }
         val result = tool.execute("{}")
         assertTrue(result.isError)
-        assertTrue(result.json.contains("no directory granted"))
+        assertTrue(result.json.contains("not granted"))
     }
 
     @Test
@@ -34,7 +35,7 @@ class FsToolsNegativeTest {
         val tool = provider().first { it.name == "fs_read" }
         val result = tool.execute("""{"name": "secret.txt"}""")
         assertTrue(result.isError)
-        assertTrue(result.json.contains("no directory granted"))
+        assertTrue(result.json.contains("not granted"))
     }
 
     @Test
@@ -42,7 +43,7 @@ class FsToolsNegativeTest {
         val tool = provider().first { it.name == "fs_create" }
         val result = tool.execute("""{"name": "agent_test.txt"}""")
         assertTrue(result.isError)
-        assertTrue(result.json.contains("no directory granted"))
+        assertTrue(result.json.contains("not granted"))
     }
 
     @Test
