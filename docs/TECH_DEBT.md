@@ -24,3 +24,12 @@
 
 13. **Нет CI** — GitHub Actions matrix (Rust тесты + Android сборка) — M2.
 14. **exportSchema для Room включён, но каталог схем не настроен** — добавить `room.schemaLocation` при первом изменении схемы.
+
+## M4–M6 (добавлено)
+
+15. **Termux**: allowlist ограничен 5 ops без unicode в echo; termux-side `timeout`-обёртка и изменение prefix — при расширении; cp/erase дубликатов wrapper-файлов (`.txt`, `(N)`) — чистка при deploy.
+16. **Медиа-диалог вместо All-files** для Termux на некоторых прошивках — задокументировано в M6_REPORT; MANAGE_EXTERNAL_STORAGE через appops требует adb (или инструкцию юзеру в UI).
+17. **Audit viewer** показывает 200 последних, без экспорта/фильтров.
+18. **Пресеты не показывают diff** с текущим состоянием; capability-переключатели в пресеты сознательно не входят.
+19. **fs_read** — только текст ≤256 KB; бинарные файлы — по потребности.
+20. **FallbackToDestructiveMigration** в Room (v2) — убрать до публичного релиза.
