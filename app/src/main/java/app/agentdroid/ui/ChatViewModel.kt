@@ -269,7 +269,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     is Decision.Deny -> "DENIED"
                     is Decision.NeedsUser -> "TOOL_REQUESTED"
                 },
-                toolName, decision.toString().take(200),
+                toolName, describeDecision(decision).take(200),
             )
 
             return when (decision) {
@@ -291,7 +291,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         // call (ASK cleared by the dialog + SAF pick). Only a
                         // hard DENY can still block it.
                         if (permissions.getPolicy(toolName).grant == Grant.DENY) {
-                            audit.append("DENIED", toolName, "policy DENY")
+                            audit.append("DENIED", toolName, "denied by policy")
                             ToolResult("""{"error": "tool '$toolName' is denied by the user"}""", isError = true)
                         } else {
                             audit.append("EXECUTED", toolName, "confirmed by user")
@@ -301,6 +301,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
             }
         }
+    }
+
+    /** Human-readable audit detail — never a Kotlin toString() of a sealed type. */
+    private fun describeDecision(decision: Decision): String = when (decision) {
+        is Decision.Allow ->
+            if (decision.viaPersistentGrant) "allowed by persistent grant" else "allowed by session grant"
+        is Decision.Deny -> "denied: " + decision.reason
+        is Decision.NeedsUser -> decision.reason
     }
 
     private fun toolRequiresTree(toolName: String) =
@@ -346,7 +354,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // Sensitive tools are excluded by evaluate() regardless.
             permissions.setPolicy(conf.toolName, ToolPolicy(Grant.ALLOW_PERSISTENT))
             AppLog.i("ChatViewModel", "persistent grant set for ${conf.toolName}")
-            audit.append("GRANT_SET", conf.toolName, "ALLOW_PERSISTENT set by user")
+            audit.append("GRANT_SET", conf.toolName, "granted persistently by the user")
         }
         conf.deferred.complete(true)
     }

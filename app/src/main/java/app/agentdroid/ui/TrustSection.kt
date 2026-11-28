@@ -5,8 +5,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -54,24 +58,37 @@ fun TrustSection(knownTools: List<Tool>) {
     // -- Batch presets (M5) ---------------------------------------------------
 
     Text("Trust presets", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
-    Row {
+    val toolNames = knownTools.map { it.name }
+    val activePreset = remember(revision) { Preset.entries.firstOrNull { matchesPreset(permissions, it, toolNames) } }
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Preset.entries.forEach { preset ->
-            TextButton(onClick = {
-                previewTitle = "Apply preset: ${preset.name.lowercase().replaceFirstChar { it.uppercase() }}"
-                previewLines = TrustPresets.describe(preset)
-                    .let { listOf(it, "") } +
-                    TrustPresets.policies(preset, knownTools.map { it.name })
-                        .map { "• ${it.first} → ${describeGrant(it.second)}" } +
-                    listOf("", "Sensitive tools always require confirmation regardless.")
-                previewAction = {
-                    TrustPresets.policies(preset, knownTools.map { it.name }).forEach { (tool, grant) ->
-                        permissions.setPolicy(tool, ToolPolicy(grant))
+            FilterChip(
+                selected = preset == activePreset,
+                onClick = {
+                    previewTitle = "Apply preset: ${preset.name.lowercase().replaceFirstChar { it.uppercase() }}"
+                    previewLines = TrustPresets.describe(preset)
+                        .let { listOf(it, "") } +
+                        TrustPresets.policies(preset, toolNames)
+                            .map { "• ${it.first} → ${describeGrant(it.second)}" } +
+                        listOf("", "Sensitive tools always require confirmation regardless.")
+                    previewAction = {
+                        TrustPresets.policies(preset, toolNames).forEach { (tool, grant) ->
+                            permissions.setPolicy(tool, ToolPolicy(grant))
+                        }
+                        revision++
                     }
-                    revision++
-                }
-            }) { Text(preset.name.lowercase().replaceFirstChar { it.uppercase() }) }
+                },
+                label = { Text(preset.name.lowercase().replaceFirstChar { it.uppercase() }) },
+            )
         }
     }
+    Text(
+        activePreset?.let { TrustPresets.describe(it) }
+            ?: "Custom mix — the current grants do not match any preset.",
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
+    )
 
     // -- Per-tool grants ------------------------------------------------------
 
@@ -128,18 +145,28 @@ fun TrustSection(knownTools: List<Tool>) {
 
     Text("Platform capabilities", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
     val capabilities = listOf(
-        "downloads_mediastore" to "MediaStore Downloads — allows downloads_create to write into the public Downloads collection",
-        "termux_enabled" to "Termux — allows allowlisted command execution in the Termux app (requires Termux installed and connected)",
+        Triple(
+            "downloads_mediastore",
+            "Downloads",
+            "Lets downloads_create save files into the public Downloads collection " +
+                "(MediaStore, so any file manager can open them).",
+        ),
+        Triple(
+            "termux_enabled",
+            "Termux",
+            "Lets the agent run a short allowlisted set of commands " +
+                "(uname, whoami, df, echo, ls) inside the Termux app. " +
+                "Requires Termux installed and its RUN_COMMAND permission granted.",
+        ),
     )
-    capabilities.forEach { (id, description) ->
+    capabilities.forEach { (id, title, description) ->
         val enabled = remember(revision, id) { permissions.isCapabilityEnabled(id) }
-        Row(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+        ) {
             Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    id.substringBefore('_').replaceFirstChar { it.uppercase() } +
-                        id.substringAfter('_').replace('_', ' ').replaceFirstChar { it.uppercase() },
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Text(title, style = MaterialTheme.typography.bodyMedium)
                 Text(
                     description,
                     style = MaterialTheme.typography.labelSmall,
@@ -155,22 +182,28 @@ fun TrustSection(knownTools: List<Tool>) {
 
     // -- Revoke everything (M5) --------------------------------------------------
 
-    TextButton(onClick = {
-        previewTitle = "Revoke all trust"
-        previewLines = listOf(
-            "This resets ALL tool grants to \"Confirm each time\",",
-            "revokes ALL granted directories, and disables ALL capabilities.",
-            "",
-            "The agent will ask for confirmation on the next action.",
-        )
-        previewAction = {
-            permissions.revokeAllTrust(
-                knownTools.map { it.name },
-                listOf("downloads_mediastore", "termux_enabled"),
+    val capabilitiesList = capabilities.map { it.first }
+
+    OutlinedButton(
+        onClick = {
+            previewTitle = "Revoke all trust"
+            previewLines = listOf(
+                "This resets ALL tool grants to \"Confirm each time\",",
+                "revokes ALL granted directories, and disables ALL capabilities.",
+                "",
+                "The agent will ask for confirmation on the next action.",
             )
-            revision++
-        }
-    }, modifier = Modifier.padding(top = 8.dp)) { Text("Revoke all trust") }
+            previewAction = {
+                permissions.revokeAllTrust(
+                    toolNames,
+                    capabilitiesList,
+                )
+                revision++
+            }
+        },
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
+        modifier = Modifier.padding(top = 12.dp),
+    ) { Text("Revoke all trust") }
 
     // -- Preview dialog -----------------------------------------------------------
 
@@ -200,11 +233,21 @@ fun TrustSection(knownTools: List<Tool>) {
 private fun treeLabel(permissions: PermissionManager, uri: android.net.Uri): String =
     permissions.treePath(uri).ifBlank { uri.toString() }
 
+/** True when every tool's current grant equals what the preset would set. */
+private fun matchesPreset(
+    permissions: PermissionManager,
+    preset: Preset,
+    tools: List<String>,
+): Boolean {
+    val expected = TrustPresets.policies(preset, tools).toMap()
+    return tools.all { permissions.getPolicy(it).grant == (expected[it] ?: Grant.ASK) }
+}
+
 private fun describeGrant(g: Grant): String = when (g) {
     Grant.ASK -> "Confirm each time"
     Grant.DENY -> "Denied"
     Grant.ALLOW_SESSION -> "Allowed (this session)"
-    Grant.ALLOW_PERSISTENT -> "Allowed (persistent, scoped)"
+    Grant.ALLOW_PERSISTENT -> "Allowed (persistent)"
 }
 
 private fun nextGrant(current: Grant): Grant = when (current) {
