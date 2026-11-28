@@ -733,8 +733,6 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
-
-
 // For large crates we prevent `MethodTooLargeException` (see #2340)
 // N.B. the name of the extension is very misleading, since it is 
 // rather `InterfaceTooLargeException`, caused by too many methods 
@@ -750,15 +748,13 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 // when the library is loaded.
 internal interface IntegrityCheckingUniffiLib : Library {
     // Integrity check functions only
-    fun uniffi_agentdroid_ffi_checksum_method_chatruntime_cancel(
-): Short
-fun uniffi_agentdroid_ffi_checksum_method_chatruntime_send_message(
+    fun uniffi_agentdroid_ffi_checksum_method_chatruntime_send_message(
 ): Short
 fun uniffi_agentdroid_ffi_checksum_method_chatstream_cancel(
 ): Short
-fun uniffi_agentdroid_ffi_checksum_method_chatstream_next_event(
+fun uniffi_agentdroid_ffi_checksum_method_chatstream_complete_tool_call(
 ): Short
-fun uniffi_agentdroid_ffi_checksum_method_chatstream_request_id(
+fun uniffi_agentdroid_ffi_checksum_method_chatstream_next_event(
 ): Short
 fun uniffi_agentdroid_ffi_checksum_constructor_chatruntime_new(
 ): Short
@@ -817,9 +813,7 @@ fun uniffi_agentdroid_ffi_fn_free_chatruntime(`ptr`: Pointer,uniffi_out_err: Uni
 ): Unit
 fun uniffi_agentdroid_ffi_fn_constructor_chatruntime_new(uniffi_out_err: UniffiRustCallStatus, 
 ): Pointer
-fun uniffi_agentdroid_ffi_fn_method_chatruntime_cancel(`ptr`: Pointer,`requestId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
-): Unit
-fun uniffi_agentdroid_ffi_fn_method_chatruntime_send_message(`ptr`: Pointer,`config`: RustBuffer.ByValue,`history`: RustBuffer.ByValue,`content`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+fun uniffi_agentdroid_ffi_fn_method_chatruntime_send_message(`ptr`: Pointer,`config`: RustBuffer.ByValue,`history`: RustBuffer.ByValue,`content`: RustBuffer.ByValue,`tools`: RustBuffer.ByValue,`maxIterations`: Int,uniffi_out_err: UniffiRustCallStatus, 
 ): Pointer
 fun uniffi_agentdroid_ffi_fn_clone_chatstream(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Pointer
@@ -827,10 +821,10 @@ fun uniffi_agentdroid_ffi_fn_free_chatstream(`ptr`: Pointer,uniffi_out_err: Unif
 ): Unit
 fun uniffi_agentdroid_ffi_fn_method_chatstream_cancel(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
 ): Unit
+fun uniffi_agentdroid_ffi_fn_method_chatstream_complete_tool_call(`ptr`: Pointer,`callId`: RustBuffer.ByValue,`resultJson`: RustBuffer.ByValue,`isError`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+): Unit
 fun uniffi_agentdroid_ffi_fn_method_chatstream_next_event(`ptr`: Pointer,
 ): Long
-fun uniffi_agentdroid_ffi_fn_method_chatstream_request_id(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
-): RustBuffer.ByValue
 fun ffi_agentdroid_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
 ): RustBuffer.ByValue
 fun ffi_agentdroid_ffi_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
@@ -957,19 +951,16 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if (lib.uniffi_agentdroid_ffi_checksum_method_chatruntime_cancel() != 8261.toShort()) {
+    if (lib.uniffi_agentdroid_ffi_checksum_method_chatruntime_send_message() != 37129.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_agentdroid_ffi_checksum_method_chatruntime_send_message() != 47517.toShort()) {
+    if (lib.uniffi_agentdroid_ffi_checksum_method_chatstream_cancel() != 62160.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_agentdroid_ffi_checksum_method_chatstream_cancel() != 6204.toShort()) {
+    if (lib.uniffi_agentdroid_ffi_checksum_method_chatstream_complete_tool_call() != 21158.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_agentdroid_ffi_checksum_method_chatstream_next_event() != 51309.toShort()) {
-        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
-    }
-    if (lib.uniffi_agentdroid_ffi_checksum_method_chatstream_request_id() != 45234.toShort()) {
+    if (lib.uniffi_agentdroid_ffi_checksum_method_chatstream_next_event() != 57403.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_agentdroid_ffi_checksum_constructor_chatruntime_new() != 22589.toShort()) {
@@ -1178,6 +1169,29 @@ public object FfiConverterUShort: FfiConverter<UShort, Short> {
 
     override fun write(value: UShort, buf: ByteBuffer) {
         buf.putShort(value.toShort())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterUInt: FfiConverter<UInt, Int> {
+    override fun lift(value: Int): UInt {
+        return value.toUInt()
+    }
+
+    override fun read(buf: ByteBuffer): UInt {
+        return lift(buf.getInt())
+    }
+
+    override fun lower(value: UInt): Int {
+        return value.toInt()
+    }
+
+    override fun allocationSize(value: UInt) = 4UL
+
+    override fun write(value: UInt, buf: ByteBuffer) {
+        buf.putInt(value.toInt())
     }
 }
 
@@ -1409,17 +1423,13 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
 public interface ChatRuntimeInterface {
     
     /**
-     * Cancel an in-flight request by id. Idempotent; unknown ids are ignored.
-     * (ChatStream.cancel() is the preferred per-stream API.)
+     * Validate config + tools, then run the agent loop in the background.
+     * The loop: model → (stream deltas) → tool calls → ToolRequested events
+     * → platform resolves via ChatStream.complete_tool_call → next model
+     * turn → ... until Done/Error, or max_iterations is exceeded.
+     * `max_iterations == 0` selects the default (8).
      */
-    fun `cancel`(`requestId`: kotlin.String)
-    
-    /**
-     * Validate + compose, then start streaming in the background.
-     * Returns a ChatStream handle. The api key is consumed per request and
-     * not retained after the request task completes.
-     */
-    fun `sendMessage`(`config`: ChatConfig, `history`: List<MessageFfi>, `content`: kotlin.String): ChatStream
+    fun `sendMessage`(`config`: ChatConfig, `history`: List<MessageFfi>, `content`: kotlin.String, `tools`: List<ToolDescriptorFfi>, `maxIterations`: kotlin.UInt): ChatStream
     
     companion object
 }
@@ -1515,31 +1525,18 @@ open class ChatRuntime: Disposable, AutoCloseable, ChatRuntimeInterface
 
     
     /**
-     * Cancel an in-flight request by id. Idempotent; unknown ids are ignored.
-     * (ChatStream.cancel() is the preferred per-stream API.)
-     */override fun `cancel`(`requestId`: kotlin.String)
-        = 
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_agentdroid_ffi_fn_method_chatruntime_cancel(
-        it, FfiConverterString.lower(`requestId`),_status)
-}
-    }
-    
-    
-
-    
-    /**
-     * Validate + compose, then start streaming in the background.
-     * Returns a ChatStream handle. The api key is consumed per request and
-     * not retained after the request task completes.
+     * Validate config + tools, then run the agent loop in the background.
+     * The loop: model → (stream deltas) → tool calls → ToolRequested events
+     * → platform resolves via ChatStream.complete_tool_call → next model
+     * turn → ... until Done/Error, or max_iterations is exceeded.
+     * `max_iterations == 0` selects the default (8).
      */
-    @Throws(FfiException::class)override fun `sendMessage`(`config`: ChatConfig, `history`: List<MessageFfi>, `content`: kotlin.String): ChatStream {
+    @Throws(FfiException::class)override fun `sendMessage`(`config`: ChatConfig, `history`: List<MessageFfi>, `content`: kotlin.String, `tools`: List<ToolDescriptorFfi>, `maxIterations`: kotlin.UInt): ChatStream {
             return FfiConverterTypeChatStream.lift(
     callWithPointer {
     uniffiRustCallWithError(FfiException) { _status ->
     UniffiLib.INSTANCE.uniffi_agentdroid_ffi_fn_method_chatruntime_send_message(
-        it, FfiConverterTypeChatConfig.lower(`config`),FfiConverterSequenceTypeMessageFfi.lower(`history`),FfiConverterString.lower(`content`),_status)
+        it, FfiConverterTypeChatConfig.lower(`config`),FfiConverterSequenceTypeMessageFfi.lower(`history`),FfiConverterString.lower(`content`),FfiConverterSequenceTypeToolDescriptorFfi.lower(`tools`),FfiConverterUInt.lower(`maxIterations`),_status)
 }
     }
     )
@@ -1682,31 +1679,36 @@ public object FfiConverterTypeChatRuntime: FfiConverter<ChatRuntime, Pointer> {
 
 
 /**
- * Handle to one in-flight streaming response. Consume with `next_event()`
- * until it returns None. Drop or `cancel()` to abort the HTTP request.
+ * Handle to one in-flight agent task. Consume events with `next_event()`
+ * until None. Resolve ToolRequested via `complete_tool_call`. Drop or
+ * `cancel()` to abort everything (model request AND parked tool waits).
  */
 public interface ChatStreamInterface {
     
     /**
-     * Abort the request. Idempotent. A subsequent next_event() will receive
-     * the Error("cancelled") event, then None.
+     * Abort the whole agent task. Idempotent. Any parked tool wait is
+     * cancelled and reported as Error("cancelled").
      */
     fun `cancel`()
     
     /**
-     * Pull the next event. Returns None when the stream is finished
-     * (after Done or Error). Cancelled streams emit Error("cancelled").
+     * Deliver a tool execution result to the agent loop.
+     * Unknown/expired call ids are ignored (e.g. after cancellation).
+     */
+    fun `completeToolCall`(`callId`: kotlin.String, `resultJson`: kotlin.String, `isError`: kotlin.Boolean)
+    
+    /**
+     * Pull the next event. Returns None when the stream is finished.
      */
     suspend fun `nextEvent`(): ChatEvent?
-    
-    fun `requestId`(): kotlin.String
     
     companion object
 }
 
 /**
- * Handle to one in-flight streaming response. Consume with `next_event()`
- * until it returns None. Drop or `cancel()` to abort the HTTP request.
+ * Handle to one in-flight agent task. Consume events with `next_event()`
+ * until None. Resolve ToolRequested via `complete_tool_call`. Drop or
+ * `cancel()` to abort everything (model request AND parked tool waits).
  */
 open class ChatStream: Disposable, AutoCloseable, ChatStreamInterface
 {
@@ -1792,8 +1794,8 @@ open class ChatStream: Disposable, AutoCloseable, ChatStreamInterface
 
     
     /**
-     * Abort the request. Idempotent. A subsequent next_event() will receive
-     * the Error("cancelled") event, then None.
+     * Abort the whole agent task. Idempotent. Any parked tool wait is
+     * cancelled and reported as Error("cancelled").
      */override fun `cancel`()
         = 
     callWithPointer {
@@ -1807,8 +1809,22 @@ open class ChatStream: Disposable, AutoCloseable, ChatStreamInterface
 
     
     /**
-     * Pull the next event. Returns None when the stream is finished
-     * (after Done or Error). Cancelled streams emit Error("cancelled").
+     * Deliver a tool execution result to the agent loop.
+     * Unknown/expired call ids are ignored (e.g. after cancellation).
+     */override fun `completeToolCall`(`callId`: kotlin.String, `resultJson`: kotlin.String, `isError`: kotlin.Boolean)
+        = 
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_agentdroid_ffi_fn_method_chatstream_complete_tool_call(
+        it, FfiConverterString.lower(`callId`),FfiConverterString.lower(`resultJson`),FfiConverterBoolean.lower(`isError`),_status)
+}
+    }
+    
+    
+
+    
+    /**
+     * Pull the next event. Returns None when the stream is finished.
      */
     @Suppress("ASSIGNED_BUT_NEVER_ACCESSED_VARIABLE")
     override suspend fun `nextEvent`() : ChatEvent? {
@@ -1828,18 +1844,6 @@ open class ChatStream: Disposable, AutoCloseable, ChatStreamInterface
         UniffiNullRustCallStatusErrorHandler,
     )
     }
-
-    override fun `requestId`(): kotlin.String {
-            return FfiConverterString.lift(
-    callWithPointer {
-    uniffiRustCall() { _status ->
-    UniffiLib.INSTANCE.uniffi_agentdroid_ffi_fn_method_chatstream_request_id(
-        it, _status)
-}
-    }
-    )
-    }
-    
 
     
 
@@ -1962,6 +1966,45 @@ public object FfiConverterTypeMessageFfi: FfiConverterRustBuffer<MessageFfi> {
 
 
 
+data class ToolDescriptorFfi (
+    var `name`: kotlin.String, 
+    var `description`: kotlin.String, 
+    /**
+     * JSON Schema object (serialized string).
+     */
+    var `parametersJson`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeToolDescriptorFfi: FfiConverterRustBuffer<ToolDescriptorFfi> {
+    override fun read(buf: ByteBuffer): ToolDescriptorFfi {
+        return ToolDescriptorFfi(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: ToolDescriptorFfi) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`description`) +
+            FfiConverterString.allocationSize(value.`parametersJson`)
+    )
+
+    override fun write(value: ToolDescriptorFfi, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`description`, buf)
+            FfiConverterString.write(value.`parametersJson`, buf)
+    }
+}
+
+
+
 data class UsageInfo (
     var `promptTokens`: kotlin.ULong, 
     var `completionTokens`: kotlin.ULong, 
@@ -1999,13 +2042,21 @@ public object FfiConverterTypeUsageInfo: FfiConverterRustBuffer<UsageInfo> {
 
 
 /**
- * One streaming event pulled from a ChatStream. After `Done` or `Error`,
- * the stream yields `None` (finished).
+ * One event pulled from a ChatStream. After `Done` or `Error`, the stream
+ * yields `None`. `ToolRequested` pauses the loop until the platform calls
+ * `complete_tool_call` (or the stream is cancelled / times out).
  */
 sealed class ChatEvent {
     
     data class TextDelta(
         val `delta`: kotlin.String) : ChatEvent() {
+        companion object
+    }
+    
+    data class ToolRequested(
+        val `callId`: kotlin.String, 
+        val `toolName`: kotlin.String, 
+        val `argumentsJson`: kotlin.String) : ChatEvent() {
         companion object
     }
     
@@ -2037,11 +2088,16 @@ public object FfiConverterTypeChatEvent : FfiConverterRustBuffer<ChatEvent>{
             1 -> ChatEvent.TextDelta(
                 FfiConverterString.read(buf),
                 )
-            2 -> ChatEvent.Usage(
+            2 -> ChatEvent.ToolRequested(
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                FfiConverterString.read(buf),
+                )
+            3 -> ChatEvent.Usage(
                 FfiConverterTypeUsageInfo.read(buf),
                 )
-            3 -> ChatEvent.Done
-            4 -> ChatEvent.Error(
+            4 -> ChatEvent.Done
+            5 -> ChatEvent.Error(
                 FfiConverterString.read(buf),
                 FfiConverterString.read(buf),
                 )
@@ -2055,6 +2111,15 @@ public object FfiConverterTypeChatEvent : FfiConverterRustBuffer<ChatEvent>{
             (
                 4UL
                 + FfiConverterString.allocationSize(value.`delta`)
+            )
+        }
+        is ChatEvent.ToolRequested -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`callId`)
+                + FfiConverterString.allocationSize(value.`toolName`)
+                + FfiConverterString.allocationSize(value.`argumentsJson`)
             )
         }
         is ChatEvent.Usage -> {
@@ -2087,17 +2152,24 @@ public object FfiConverterTypeChatEvent : FfiConverterRustBuffer<ChatEvent>{
                 FfiConverterString.write(value.`delta`, buf)
                 Unit
             }
-            is ChatEvent.Usage -> {
+            is ChatEvent.ToolRequested -> {
                 buf.putInt(2)
+                FfiConverterString.write(value.`callId`, buf)
+                FfiConverterString.write(value.`toolName`, buf)
+                FfiConverterString.write(value.`argumentsJson`, buf)
+                Unit
+            }
+            is ChatEvent.Usage -> {
+                buf.putInt(3)
                 FfiConverterTypeUsageInfo.write(value.`usage`, buf)
                 Unit
             }
             is ChatEvent.Done -> {
-                buf.putInt(3)
+                buf.putInt(4)
                 Unit
             }
             is ChatEvent.Error -> {
-                buf.putInt(4)
+                buf.putInt(5)
                 FfiConverterString.write(value.`code`, buf)
                 FfiConverterString.write(value.`message`, buf)
                 Unit
@@ -2111,10 +2183,7 @@ public object FfiConverterTypeChatEvent : FfiConverterRustBuffer<ChatEvent>{
 
 
 /**
- * Extensible content model (§10.3 of ARCHITECTURE.md). M1 uses Text;
- * ToolUse/ToolResult are wired from M2. Image/Metadata/Error are declared
- * so the Kotlin API surface is stable; they are rejected with an explicit
- * error until supported.
+ * Extensible content model (§10.3 of ARCHITECTURE.md).
  */
 sealed class ContentBlockFfi {
     
@@ -2618,6 +2687,34 @@ public object FfiConverterSequenceTypeMessageFfi: FfiConverterRustBuffer<List<Me
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterTypeMessageFfi.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypeToolDescriptorFfi: FfiConverterRustBuffer<List<ToolDescriptorFfi>> {
+    override fun read(buf: ByteBuffer): List<ToolDescriptorFfi> {
+        val len = buf.getInt()
+        return List<ToolDescriptorFfi>(len) {
+            FfiConverterTypeToolDescriptorFfi.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<ToolDescriptorFfi>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeToolDescriptorFfi.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<ToolDescriptorFfi>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeToolDescriptorFfi.write(it, buf)
         }
     }
 }

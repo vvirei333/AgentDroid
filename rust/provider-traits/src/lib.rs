@@ -4,6 +4,9 @@
 //! Provider adapters translate between this format and their wire format in
 //! both directions. The core must never know a provider wire format.
 
+pub mod tool_registry;
+pub use tool_registry::{RegistryError, ToolDescriptor, ToolRegistry};
+
 use serde::{Deserialize, Serialize};
 use thiserror::Error;
 

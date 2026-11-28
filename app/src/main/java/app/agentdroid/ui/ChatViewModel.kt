@@ -12,6 +12,7 @@ import app.agentdroid.core.storage.ChatSettings
 import app.agentdroid.core.storage.MessageEntity
 import app.agentdroid.core.storage.Redactor
 import app.agentdroid.core.storage.SessionEntity
+import app.agentdroid.core.tools.ToolRegistry
 import androidx.room.Room
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -44,7 +45,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         .build()
     private val settings = ChatSettings(application)
     private val secrets = ApiSecretStore(application)
-    private val client = FfiChatClient(settings, secrets)
+    private val toolRegistry = ToolRegistry.defaultMock()
+    private val client = FfiChatClient(settings, secrets, toolRegistry)
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -115,6 +117,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val deltaCounter = AtomicLong(0)
                     streamJob = launch {
                         var accumulated = StringBuilder()
+                        val toolLines = StringBuilder()
                         var tokens: Long? = null
                         var failure: FfiChatClient.StreamEvent.Error? = null
                         outcome.stream.collect { event ->
@@ -126,6 +129,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                         updateAssistantMessage(session.id, assistantId, accumulated.toString(), tokens)
                                     }
                                 }
+                                is FfiChatClient.StreamEvent.ToolRequested -> {
+                                    toolLines.append("\n🔧 ${event.toolName}")
+                                    updateAssistantMessage(session.id, assistantId, accumulated.toString() + toolLines.toString(), tokens)
+                                    AppLog.i("ChatViewModel", "tool requested: ${event.toolName} (${event.callId})")
+                                }
                                 is FfiChatClient.StreamEvent.Usage -> tokens = event.totalTokens
                                 is FfiChatClient.StreamEvent.Error -> {
                                     failure = event
@@ -134,11 +142,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 is FfiChatClient.StreamEvent.Done -> Unit
                             }
                         }
-                        val finalText = failure?.let { f ->
-                            val soFar = accumulated.toString()
-                            val errLine = "\n\n⚠️ [${f.code}] ${f.message}"
-                            soFar + errLine
-                        } ?: accumulated.toString()
+                        val finalText = accumulated.toString() + toolLines.toString() +
+                            (failure?.let { f -> "\n\n⚠️ [${f.code}] ${f.message}" } ?: "")
                         updateAssistantMessage(session.id, assistantId, finalText, tokens)
                         _uiState.value = _uiState.value.copy(
                             streaming = false,

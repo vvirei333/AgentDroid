@@ -4,7 +4,7 @@
 //! (llama.cpp-style) servers. Any future adapter change must keep these
 //! green; new server quirks get new fixtures, not silent assumptions.
 
-use providers::openai_compatible::{classify_sse_line, parse_sse_data, ParsedEvent};
+use providers::openai_compatible::{classify_sse_line, parse_sse_data, ToolCallAccumulator, ParsedEvent};
 use provider_traits::{CoreError, Usage};
 
 fn usage(p: u64, c: u64, t: u64) -> Usage {
@@ -19,6 +19,7 @@ fn usage(p: u64, c: u64, t: u64) -> Usage {
 fn openai_stream_options_usage_chunk() {
     // OpenAI final chunk (include_usage=true): empty choices + usage, then DONE.
     let mut acc = None;
+    let mut tools_acc = ToolCallAccumulator::default();
     let mut events = vec![];
     for line in [
         "data: {\"choices\":[{\"delta\":{\"content\":\"Hel\"}}]}",
@@ -27,7 +28,7 @@ fn openai_stream_options_usage_chunk() {
         "data: [DONE]",
     ] {
         let data = classify_sse_line(line).expect("data line");
-        events.push(parse_sse_data(&data, &mut acc).expect("parse"));
+        events.push(parse_sse_data(&data, &mut acc, &mut tools_acc).expect("parse"));
     }
     assert_eq!(
         events,
@@ -45,13 +46,14 @@ fn openrouter_empty_choices_with_usage_midstream() {
     // OpenRouter can send usage in a chunk with empty choices BEFORE content
     // deltas; empty choices without usage must be Ignored.
     let mut acc = None;
+    let mut tools_acc = ToolCallAccumulator::default();
     let mut events = vec![];
     for line in [
         "data: {\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":1,\"total_tokens\":6}}",
         "data: {\"choices\":[{\"delta\":{\"content\":\"x\"}}]}",
     ] {
         let data = classify_sse_line(line).expect("data line");
-        events.push(parse_sse_data(&data, &mut acc).expect("parse"));
+        events.push(parse_sse_data(&data, &mut acc, &mut tools_acc).expect("parse"));
     }
     assert_eq!(
         events,
@@ -66,13 +68,14 @@ fn openrouter_empty_choices_with_usage_midstream() {
 fn llama_cpp_no_usage_at_all() {
     // Minimal servers: no usage field anywhere; stream ends without [DONE].
     let mut acc = None;
+    let mut tools_acc = ToolCallAccumulator::default();
     for line in [
         "data: {\"choices\":[{\"delta\":{\"content\":\"a\"}}]}",
         "data: {\"choices\":[{\"delta\":{\"content\":null}}]}",
         "data: {\"choices\":[{\"delta\":{}}]}",
     ] {
         let data = classify_sse_line(line).expect("data line");
-        let ev = parse_sse_data(&data, &mut acc).expect("parse");
+        let ev = parse_sse_data(&data, &mut acc, &mut tools_acc).expect("parse");
         assert_ne!(ev, ParsedEvent::Done);
     }
     assert_eq!(acc, None);
@@ -88,20 +91,22 @@ fn openrouter_comments_and_empty_lines_filtered() {
 #[test]
 fn malformed_json_is_provider_error_not_panic() {
     let mut acc = None;
-    let err = parse_sse_data("data: {not json", &mut acc).unwrap_err();
+    let mut tools_acc = ToolCallAccumulator::default();
+    let err = parse_sse_data("data: {not json", &mut acc, &mut tools_acc).unwrap_err();
     assert!(matches!(err, CoreError::Provider { status: 200, .. }));
 }
 
 #[test]
 fn null_content_and_empty_deltas_ignored() {
     let mut acc = None;
+    let mut tools_acc = ToolCallAccumulator::default();
     for line in [
         "data: {\"choices\":[{\"delta\":{\"content\":null}}]}",
         "data: {\"choices\":[{\"delta\":{\"content\":\"\"}}]}",
         "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}",
     ] {
         let data = classify_sse_line(line).expect("data line");
-        assert_eq!(parse_sse_data(&data, &mut acc).expect("parse"), ParsedEvent::Ignored);
+        assert_eq!(parse_sse_data(&data, &mut acc, &mut tools_acc).expect("parse"), ParsedEvent::Ignored);
     }
 }
 
@@ -121,6 +126,7 @@ fn openai_request_body_shape() {
             top_p: None,
         },
         system_prompt: Some("be brief".into()),
+        tools: vec![],
         messages: vec![
             provider_traits::CoreMessage {
                 role: Role::User,

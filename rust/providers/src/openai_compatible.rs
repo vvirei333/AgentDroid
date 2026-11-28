@@ -11,7 +11,7 @@
 use crate::{LlmProvider, ProviderRequest, StreamEventSink};
 use futures::StreamExt;
 use provider_traits::{
-    ContentBlock, CoreError, GenerationParams, RequestId, Role, Usage,
+    ContentBlock, CoreError, GenerationParams, RequestId, Role, ToolDescriptor, Usage,
 };
 use reqwest::header::{HeaderMap, HeaderValue, AUTHORIZATION, CONTENT_TYPE};
 use std::collections::HashMap;
@@ -65,12 +65,33 @@ struct WireChunk {
 struct WireChoice {
     #[serde(default)]
     delta: WireDelta,
+    #[serde(default)]
+    finish_reason: Option<String>,
 }
 
 #[derive(serde::Deserialize, Default)]
 struct WireDelta {
     #[serde(default)]
     content: Option<String>,
+    #[serde(default)]
+    tool_calls: Vec<WireToolCallDelta>,
+}
+
+#[derive(serde::Deserialize)]
+struct WireToolCallDelta {
+    index: u32,
+    #[serde(default)]
+    id: Option<String>,
+    #[serde(default)]
+    function: Option<WireFunctionDelta>,
+}
+
+#[derive(serde::Deserialize)]
+struct WireFunctionDelta {
+    #[serde(default)]
+    name: Option<String>,
+    #[serde(default)]
+    arguments: Option<String>,
 }
 
 #[derive(serde::Deserialize)]
@@ -102,15 +123,82 @@ pub fn build_request_body(
         }
     }
     for m in &req.messages {
-        // M1 chat: text content only. Tool/image blocks must not silently
-        // vanish — they are rejected at the boundary for now (M2 wires them).
-        for b in &m.content {
-            if !matches!(b, ContentBlock::Text { .. }) {
-                return Err(CoreError::Internal {
-                    message: "non-text content blocks are not supported before M2".into(),
-                });
-            }
+        // Assistant message with tool requests → tool_calls wire format.
+        let tool_uses: Vec<&ContentBlock> = m
+            .content
+            .iter()
+            .filter(|b| matches!(b, ContentBlock::ToolUse { .. }))
+            .collect();
+        let tool_results: Vec<&ContentBlock> = m
+            .content
+            .iter()
+            .filter(|b| matches!(b, ContentBlock::ToolResult { .. }))
+            .collect();
+
+        if m.role == Role::Assistant && !tool_uses.is_empty() {
+            let text = m.joined_text();
+            let calls: Vec<serde_json::Value> = tool_uses
+                .iter()
+                .filter_map(|b| match b {
+                    ContentBlock::ToolUse {
+                        call_id,
+                        tool_name,
+                        arguments_json,
+                    } => Some(serde_json::json!({
+                        "id": call_id,
+                        "type": "function",
+                        "function": {
+                            "name": tool_name,
+                            "arguments": arguments_json,
+                        },
+                    })),
+                    _ => None,
+                })
+                .collect();
+            let content = if text.is_empty() {
+                serde_json::Value::Null
+            } else {
+                serde_json::json!(text)
+            };
+            messages.push(serde_json::json!({
+                "role": "assistant",
+                "content": content,
+                "tool_calls": calls,
+            }));
+            continue;
         }
+
+        if m.role == Role::Tool && !tool_results.is_empty() {
+            // One wire message per tool result (OpenAI format).
+            for b in tool_results {
+                if let ContentBlock::ToolResult {
+                    call_id,
+                    content_json,
+                    is_error,
+                } = b
+                {
+                    // OpenRouter (and friends) require tool content to be a
+                    // STRING; embed valid JSON compactly, keep plain text as-is.
+                    let parsed: Option<serde_json::Value> =
+                        serde_json::from_str(content_json).ok();
+                    let payload = match (is_error, parsed) {
+                        (true, Some(v)) => serde_json::json!({ "error": v }).to_string(),
+                        (true, None) => serde_json::json!({ "error": content_json }).to_string(),
+                        (false, Some(v)) => v.to_string(),
+                        (false, None) => content_json.clone(),
+                    };
+                    let content = serde_json::json!(payload);
+                    messages.push(serde_json::json!({
+                        "role": "tool",
+                        "tool_call_id": call_id,
+                        "content": content,
+                    }));
+                }
+            }
+            continue;
+        }
+
+        // Plain text path (user/system/assistant chat).
         let text = m.joined_text();
         messages.push(serde_json::json!({ "role": wire_role(m.role), "content": text }));
     }
@@ -119,6 +207,24 @@ pub fn build_request_body(
         "messages": messages,
         "stream": true,
     });
+    // Tool declarations for the model.
+    if !req.tools.is_empty() {
+        let tools: Vec<serde_json::Value> = req
+            .tools
+            .iter()
+            .map(|t: &ToolDescriptor| {
+                serde_json::json!({
+                    "type": "function",
+                    "function": {
+                        "name": t.name,
+                        "description": t.description,
+                        "parameters": t.parameters_json,
+                    },
+                })
+            })
+            .collect();
+        body["tools"] = serde_json::Value::Array(tools);
+    }
     let p: &GenerationParams = &req.params;
     if let Some(t) = p.temperature {
         body["temperature"] = serde_json::json!(t);
@@ -153,14 +259,77 @@ fn wire_role(r: Role) -> &'static str {
 pub enum ParsedEvent {
     TextDelta(String),
     Usage(Usage),
+    /// finish_reason from the last choice of the chunk.
+    Finish(String),
     Done,
     /// Well-formed JSON but nothing of interest (e.g. empty choices).
     Ignored,
 }
 
-/// Parse a single SSE data payload. `have_usage` tracks whether usage fields
-/// were seen before, so the cumulative usage event fires once.
-pub fn parse_sse_data(data: &str, usage_acc: &mut Option<Usage>) -> Result<ParsedEvent, CoreError> {
+/// Accumulates streamed tool-call fragments (id/name/args arrive in pieces).
+#[derive(Debug, Default)]
+pub struct ToolCallAccumulator {
+    calls: std::collections::BTreeMap<u32, PartialToolCall>,
+}
+
+#[derive(Debug, Default)]
+struct PartialToolCall {
+    id: String,
+    name: String,
+    args: String,
+}
+
+impl ToolCallAccumulator {
+    pub fn apply(&mut self, delta: &WireToolCallDelta) {
+        let entry = self.calls.entry(delta.index).or_default();
+        if let Some(id) = &delta.id {
+            entry.id = id.clone();
+        }
+        if let Some(f) = &delta.function {
+            if let Some(n) = &f.name {
+                entry.name.push_str(n);
+            }
+            if let Some(a) = &f.arguments {
+                entry.args.push_str(a);
+            }
+        }
+    }
+
+    /// Finalized tool calls in index order. Empty names are dropped
+    /// (some servers send empty placeholder entries).
+    pub fn finish(&self) -> Vec<(String, String, String)> {
+        self.calls
+            .values()
+            .filter(|c| !c.name.is_empty())
+            .map(|c| {
+                (
+                    if c.id.is_empty() {
+                        format!("call_{}", c.name)
+                    } else {
+                        c.id.clone()
+                    },
+                    c.name.clone(),
+                    if c.args.trim().is_empty() {
+                        "{}".to_string()
+                    } else {
+                        c.args.clone()
+                    },
+                )
+            })
+            .collect()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.calls.is_empty()
+    }
+}
+
+/// Parse a single SSE data payload.
+pub fn parse_sse_data(
+    data: &str,
+    usage_acc: &mut Option<Usage>,
+    tools_acc: &mut ToolCallAccumulator,
+) -> Result<ParsedEvent, CoreError> {
     if data.trim() == "[DONE]" {
         return Ok(ParsedEvent::Done);
     }
@@ -187,7 +356,15 @@ pub fn parse_sse_data(data: &str, usage_acc: &mut Option<Usage>) -> Result<Parse
         });
     }
 
-    if let Some(text) = chunk.choices[0].delta.content.as_deref() {
+    let choice = &chunk.choices[0];
+    for tc in &choice.delta.tool_calls {
+        tools_acc.apply(tc);
+    }
+    if let Some(reason) = &choice.finish_reason {
+        return Ok(ParsedEvent::Finish(reason.clone()));
+    }
+
+    if let Some(text) = choice.delta.content.as_deref() {
         if !text.is_empty() {
             return Ok(ParsedEvent::TextDelta(text.to_string()));
         }
@@ -350,6 +527,19 @@ async fn run_stream(
     let mut stream = resp.bytes_stream();
     let mut buf = String::new();
     let mut usage_acc: Option<Usage> = None;
+    let mut tools_acc = ToolCallAccumulator::default();
+    // Some providers repeat finish_reason/[DONE]; flush exactly once.
+    let mut tools_flushed = false;
+
+    let flush_tools = |tools_acc: &mut ToolCallAccumulator, flushed: &mut bool, sink: &Arc<dyn StreamEventSink>| {
+        if *flushed {
+            return;
+        }
+        *flushed = true;
+        for (call_id, name, args) in tools_acc.finish() {
+            sink.on_tool_use(call_id, name, args);
+        }
+    };
 
     loop {
         let chunk = tokio::select! {
@@ -369,13 +559,24 @@ async fn run_stream(
             let line = buf[..pos].to_string();
             buf.drain(..=pos);
             if let Some(data) = classify_sse_line(&line) {
-                match parse_sse_data(&data, &mut usage_acc)? {
+                match parse_sse_data(&data, &mut usage_acc, &mut tools_acc)? {
                     ParsedEvent::TextDelta(t) => sink.on_text_delta(t),
                     ParsedEvent::Usage(u) => {
                         usage_acc = Some(u);
                         sink.on_usage(u);
                     }
-                    ParsedEvent::Done => return Ok((usage_acc, true)),
+                    ParsedEvent::Finish(reason) => {
+                        // Tool calls are complete once the model finishes the turn.
+                        if reason == "tool_calls" {
+                            flush_tools(&mut tools_acc, &mut tools_flushed, &sink);
+                        }
+                    }
+                    ParsedEvent::Done => {
+                        // Some servers send [DONE] without finish_reason —
+                        // still flush whatever accumulated.
+                        flush_tools(&mut tools_acc, &mut tools_flushed, &sink);
+                        return Ok((usage_acc, true));
+                    }
                     ParsedEvent::Ignored => {}
                 }
             }

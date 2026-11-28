@@ -71,6 +71,15 @@ object AppLog {
         val safe = Redactor.redact(Redactor.redactKeyShaped(message), synchronized(secrets) { secrets.toList() })
         val ts = Instant.now().toString()
         queue.offer("$ts $level/$tag: $safe")
+        // Mirror to logcat so adb debugging works without root/run-as.
+        android.util.Log.println(levelToPriority(level), "AgentDroid.$tag", safe)
+    }
+
+    private fun levelToPriority(level: String): Int = when (level) {
+        "E" -> android.util.Log.ERROR
+        "W" -> android.util.Log.WARN
+        "I" -> android.util.Log.INFO
+        else -> android.util.Log.DEBUG
     }
 
     private fun appendLine(dir: File, line: String) {

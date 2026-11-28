@@ -13,6 +13,8 @@ use std::sync::Arc;
 /// Sink receiving normalized stream events.
 pub trait StreamEventSink: Send + Sync {
     fn on_text_delta(&self, delta: String);
+    /// Complete tool call, emitted after the model finishes requesting tools.
+    fn on_tool_use(&self, call_id: String, tool_name: String, arguments_json: String);
     fn on_usage(&self, usage: provider_traits::Usage);
     fn on_done(&self);
     fn on_error(&self, err: CoreError);
@@ -28,6 +30,8 @@ pub struct ProviderRequest {
     pub params: provider_traits::GenerationParams,
     pub system_prompt: Option<String>,
     pub messages: Vec<provider_traits::CoreMessage>,
+    /// Tools the model may call (empty = plain chat).
+    pub tools: Vec<provider_traits::ToolDescriptor>,
 }
 
 pub trait LlmProvider: Send + Sync {
