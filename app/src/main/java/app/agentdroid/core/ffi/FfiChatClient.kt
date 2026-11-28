@@ -1,11 +1,10 @@
 package app.agentdroid.core.ffi
 
-import app.agentdroid.core.log.AppLog
 import app.agentdroid.core.storage.ApiSecretStore
 import app.agentdroid.core.storage.ChatSettings
 import app.agentdroid.core.storage.Redactor
 import app.agentdroid.core.tools.ToolRegistry
-import app.agentdroid.core.tools.ToolResult
+import app.agentdroid.core.model.ToolResult
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -18,13 +17,25 @@ import uniffi.agentdroid_ffi.RoleFfi
 import uniffi.agentdroid_ffi.ToolDescriptorFfi
 
 /**
+ * ToolHost: implemented by the platform (ChatViewModel). Called when the
+ * agent loop raises ToolRequested. The Permission Manager lives behind this
+ * interface — the Rust runtime and the model have no other path to execution.
+ */
+interface ToolHost {
+    /** Resolve one tool call. Must block until execution/permission completes. */
+    suspend fun resolve(callId: String, toolName: String, argumentsJson: String): ToolResult
+
+    /** Descriptors sent to the model. */
+    fun descriptors(): List<ToolDescriptorFfi>
+}
+
+/**
  * Kotlin bridge over the UniFFI ChatRuntime.
  *
  * Responsibilities:
  * - Wrap the pull-based UniFFI stream into a cold Flow.
- * - Act as the ToolHost: on ToolRequested, execute the tool locally and
- *   resolve it back into the Rust agent loop via completeToolCall.
- *   (M3 will insert the Permission Manager here before execution.)
+ * - Relay ToolRequested to the platform ToolHost (permission checks happen
+ *   there, outside model control) and resolve results back into the loop.
  * - Apply redaction to every error string before it can reach logs/UI.
  * - The api key is passed per request and never stored here.
  */
@@ -38,7 +49,7 @@ class FfiChatClient(
     /** Sealed UI-facing stream events (decoupled from generated bindings). */
     sealed interface StreamEvent {
         data class TextDelta(val delta: String) : StreamEvent
-        /** The model asked to run a tool; execution is handled internally. */
+        /** The model asked to run a tool; execution is handled by the ToolHost. */
         data class ToolRequested(val callId: String, val toolName: String, val argumentsJson: String) : StreamEvent
         data class Usage(val promptTokens: Long, val completionTokens: Long, val totalTokens: Long) : StreamEvent
         data object Done : StreamEvent
@@ -54,10 +65,10 @@ class FfiChatClient(
 
     /**
      * Runs the agent task: model → tools → model → answer.
-     * [history] is the persisted conversation (user + assistant messages).
+     * [toolHost] performs permission checks and execution.
      * Cancelling the collecting coroutine cancels the whole agent loop.
      */
-    fun send(history: List<MessageFfi>, content: String): SendOutcome {
+    fun send(history: List<MessageFfi>, content: String, toolHost: ToolHost): SendOutcome {
         val apiKey = apiSecretStore.loadKey(SECRET_ALIAS)
             ?: return SendOutcome.Rejected(
                 "config",
@@ -71,10 +82,11 @@ class FfiChatClient(
             maxTokens = null,
             systemPrompt = settings.systemPrompt.takeIf { it.isNotBlank() },
         )
-        val tools = toolRegistry.toFfiTools()
 
         return try {
-            val chatStream = runtime.sendMessage(config, history, content, tools, DEFAULT_MAX_ITERATIONS)
+            val chatStream = runtime.sendMessage(
+                config, history, content, toolHost.descriptors(), DEFAULT_MAX_ITERATIONS,
+            )
             SendOutcome.Started(
                 flow {
                     try {
@@ -92,7 +104,10 @@ class FfiChatClient(
                                             event.argumentsJson,
                                         )
                                     )
-                                    executeAndResolve(chatStream, event.toolName, event.callId, event.argumentsJson)
+                                    val result = toolHost.resolve(
+                                        event.callId, event.toolName, event.argumentsJson,
+                                    )
+                                    chatStream.completeToolCall(event.callId, result.json, result.isError)
                                 }
 
                                 is uniffi.agentdroid_ffi.ChatEvent.Usage ->
@@ -130,41 +145,13 @@ class FfiChatClient(
         }
     }
 
-    /**
-     * ToolHost execution path. In M2 the mock toolset is always allowed;
-     * in M3 the Permission Manager gates this method.
-     */
-    private suspend fun executeAndResolve(
-        chatStream: uniffi.agentdroid_ffi.ChatStream,
-        toolName: String,
-        callId: String,
-        argumentsJson: String,
-    ) {
-        val tool = toolRegistry.get(toolName)
-        val result = if (tool == null) {
-            ToolResult(
-                json = """{"error": "unknown tool '$toolName'"}""",
-                isError = true,
-            )
-        } else {
-            try {
-                tool.execute(argumentsJson)
-            } catch (e: Exception) {
-                AppLog.e("FfiChatClient", "tool $toolName threw", e)
-                ToolResult(e.message ?: "tool crashed", isError = true)
-            }
-        }
-        AppLog.i("FfiChatClient", "tool $toolName resolved (error=${result.isError})")
-        chatStream.completeToolCall(callId, result.json, result.isError)
-    }
-
     fun close() {
         runtime.close()
     }
 
     companion object {
         const val SECRET_ALIAS = "default"
-        /** M2 safety bound for the agent loop. */
+        /** Safety bound for the agent loop. */
         const val DEFAULT_MAX_ITERATIONS: UInt = 8u
     }
 }
@@ -181,7 +168,3 @@ fun List<app.agentdroid.core.storage.MessageEntity>.toFfiHistory(): List<Message
             content = listOf(ContentBlockFfi.Text(entity.text)),
         )
     }
-
-/** Maps the Kotlin tool registry to UniFFI descriptors. */
-fun ToolRegistry.toFfiTools(): List<ToolDescriptorFfi> =
-    all().map { ToolDescriptorFfi(it.name, it.description, it.parametersJson) }

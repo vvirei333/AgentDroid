@@ -1,5 +1,8 @@
 package app.agentdroid.ui
 
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
@@ -27,6 +30,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -34,6 +38,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -50,12 +55,49 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 @Composable
 fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
+    val confirmation by viewModel.confirmation.collectAsState()
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         viewModel.refresh()
         onPauseOrDispose { }
+    }
+
+    // SAF directory picker: launched when the user approves a fs_* tool that
+    // has no granted directory yet.
+    val dirPicker = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) viewModel.onDirectoryPicked(uri)
+        else viewModel.denyConfirmation()
+    }
+
+    confirmation?.let { conf ->
+        AlertDialog(
+            onDismissRequest = { viewModel.denyConfirmation() },
+            title = { Text("Permission required") },
+            text = {
+                Text(
+                    if (conf.needsDirectory) {
+                        "The agent wants to use '${conf.toolName}' but needs access to a " +
+                            "directory. Grant opens the system folder picker (Storage " +
+                            "Access Framework); the picked directory is the only one the " +
+                            "agent can touch. You can revoke it in Settings later.\n\n" + conf.reason
+                    } else {
+                        "The agent wants to run '${conf.toolName}'.\n\n${conf.reason}"
+                    }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    if (conf.needsDirectory) dirPicker.launch(null) else viewModel.approveConfirmation()
+                }) { Text(if (conf.needsDirectory) "Grant" else "Allow") }
+            },
+            dismissButton = {
+                TextButton(onClick = { viewModel.denyConfirmation() }) { Text("Deny") }
+            },
+        )
     }
 
     // Auto-scroll to the newest message while streaming.

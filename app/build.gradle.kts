@@ -51,6 +51,14 @@ android {
 }
 
 dependencies {
+    // Optional module wiring: :tools:fs is included only when the settings
+    // script includes it (agentdroid.fs property). The app resolves fs tools
+    // reflectively, so a build without the module has no file tools.
+    implementation(project(":core:model"))
+    if (findProject(":tools:fs") != null) {
+        implementation(project(":tools:fs"))
+    }
+
     // UniFFI generated bindings live in src/main/java/uniffi/agentdroid_ffi
     // (generated from rust/, committed per ARCHITECTURE.md).
     implementation(libs.jna) { artifact { type = "aar" } }

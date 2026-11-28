@@ -2,29 +2,12 @@ package app.agentdroid.core.tools
 
 import android.os.Build
 import app.agentdroid.core.log.AppLog
+import app.agentdroid.core.model.RiskLevel
+import app.agentdroid.core.model.Tool
+import app.agentdroid.core.model.ToolResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
-
-/**
- * A tool the model may call. Execution happens on the Kotlin side (ToolHost);
- * the Rust runtime only sees the descriptor and relays the result.
- *
- * M2 policy: every tool executes immediately (mock stage). Real tools arrive
- * in M3 behind the Permission Manager — the interception point is the
- * ToolRequested event handling in FfiChatClient.
- */
-interface Tool {
-    val name: String
-    val description: String
-    /** JSON Schema object describing parameters. */
-    val parametersJson: String
-
-    /** Executes the tool. Must return JSON (or an error message). */
-    suspend fun execute(argumentsJson: String): ToolResult
-}
-
-data class ToolResult(val json: String, val isError: Boolean)
 
 /** Validates and stores the tool set exposed to the model. */
 class ToolRegistry(tools: List<Tool>) {
@@ -50,16 +33,10 @@ class ToolRegistry(tools: List<Tool>) {
     fun all(): List<Tool> = ordered
 
     fun get(name: String): Tool? = byName[name]
-
-    companion object {
-        /** The M2 mock toolset: a single read-only device info tool. */
-        fun defaultMock(): ToolRegistry = ToolRegistry(listOf(GetDeviceInfoTool()))
-    }
 }
 
 /**
- * Mock tool for the M2 acceptance test: model calls get_device_info,
- * Kotlin answers, model composes a user-facing reply.
+ * Read-only device info tool (kept from M2 as the mock baseline).
  */
 class GetDeviceInfoTool : Tool {
     override val name = "get_device_info"
@@ -67,6 +44,7 @@ class GetDeviceInfoTool : Tool {
         "Returns information about the user's Android device: brand, model, " +
             "Android version, SDK level. Use it when the user asks about their device."
     override val parametersJson = """{"type":"object","properties":{}}"""
+    override val riskLevel = RiskLevel.ReadOnly
 
     override suspend fun execute(argumentsJson: String): ToolResult =
         withContext(Dispatchers.Default) {

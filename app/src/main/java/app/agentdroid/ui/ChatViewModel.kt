@@ -1,24 +1,36 @@
 package app.agentdroid.ui
 
 import android.app.Application
+import android.content.Context
+import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import androidx.room.Room
 import app.agentdroid.core.ffi.FfiChatClient
+import app.agentdroid.core.ffi.ToolHost
 import app.agentdroid.core.ffi.toFfiHistory
 import app.agentdroid.core.log.AppLog
+import app.agentdroid.core.model.RiskLevel
+import app.agentdroid.core.model.Tool
+import app.agentdroid.core.model.ToolResult
 import app.agentdroid.core.storage.ApiSecretStore
 import app.agentdroid.core.storage.ChatDatabase
 import app.agentdroid.core.storage.ChatSettings
 import app.agentdroid.core.storage.MessageEntity
 import app.agentdroid.core.storage.Redactor
 import app.agentdroid.core.storage.SessionEntity
+import app.agentdroid.core.tools.GetDeviceInfoTool
 import app.agentdroid.core.tools.ToolRegistry
-import androidx.room.Room
+import app.agentdroid.permission.Decision
+import app.agentdroid.permission.Grant
+import app.agentdroid.permission.PermissionManager
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import java.util.concurrent.atomic.AtomicLong
 
@@ -36,35 +48,160 @@ data class ChatUiState(
     val status: String? = null,
 )
 
+/** A permission prompt the user must answer before a tool call proceeds. */
+data class ConfirmationUi(
+    val callId: String,
+    val toolName: String,
+    val reason: String,
+    /** True when the user must pick a directory via the SAF picker. */
+    val needsDirectory: Boolean,
+    val deferred: CompletableDeferred<Boolean>,
+)
+
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
-    init { app.agentdroid.core.log.AppLog.init(application) }
+    init { AppLog.init(application) }
 
     private val db = Room.databaseBuilder(application, ChatDatabase::class.java, ChatDatabase.NAME)
         .fallbackToDestructiveMigration()
         .build()
     private val settings = ChatSettings(application)
     private val secrets = ApiSecretStore(application)
-    private val toolRegistry = ToolRegistry.defaultMock()
+    private val permissions = PermissionManager(application).apply { restore(application) }
+    private val toolRegistry = ToolRegistry(loadTools(application))
     private val client = FfiChatClient(settings, secrets, toolRegistry)
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
 
+    private val _confirmation = MutableStateFlow<ConfirmationUi?>(null)
+    val confirmation: StateFlow<ConfirmationUi?> = _confirmation.asStateFlow()
+
     private val messageIdCounter = AtomicLong(0)
     private var streamJob: Job? = null
+
+    /**
+     * Tool loading. The fs tools are resolved REFLECTIVELY: if the optional
+     * module :tools:fs is excluded from the build, the provider class does
+     * not exist and no file tools are registered — genuine modularity.
+     */
+    private fun loadTools(context: Context): List<Tool> {
+        val tools = mutableListOf<Tool>(GetDeviceInfoTool())
+        try {
+            val providerClass = Class.forName("app.agentdroid.tools.fs.FsToolsProvider")
+            // Kotlin object: methods live on the INSTANCE, not on the class.
+            val instance = providerClass.getDeclaredField("INSTANCE").get(null)
+            val provide = providerClass.getDeclaredMethod(
+                "provide", Context::class.java, kotlin.jvm.functions.Function0::class.java,
+            )
+            @Suppress("UNCHECKED_CAST")
+            val fsTools = provide.invoke(instance, context, { permissions.grantedTree() }) as List<Tool>
+            tools += fsTools
+            AppLog.i("ChatViewModel", "fs tools registered: ${fsTools.map { it.name }}")
+        } catch (e: ClassNotFoundException) {
+            AppLog.i("ChatViewModel", "fs module not present in this build — file tools disabled")
+        } catch (e: Throwable) {
+            // A broken optional module must never crash the app: start without it.
+            AppLog.e("ChatViewModel", "fs module failed to load — file tools disabled", e)
+        }
+        return tools
+    }
+
+    /** The ToolHost — the ONLY path from the agent loop to tool execution. */
+    private val toolHost = object : ToolHost {
+        override fun descriptors() = toolRegistry.all().map {
+            uniffi.agentdroid_ffi.ToolDescriptorFfi(it.name, it.description, it.parametersJson)
+        }
+
+        override suspend fun resolve(callId: String, toolName: String, argumentsJson: String): ToolResult {
+            val tool = toolRegistry.get(toolName)
+                ?: return ToolResult("""{"error": "unknown tool '$toolName'"}""", isError = true)
+
+            val decision = permissions.evaluate(
+                toolName,
+                tool.riskLevel,
+                hasPlatformGrant = !(toolRequiresTree(toolName)) || permissions.grantedTree() != null,
+            )
+            AppLog.i("ChatViewModel", "permission for $toolName: $decision")
+
+            return when (decision) {
+                is Decision.Allow -> executeTool(tool, argumentsJson)
+
+                is Decision.Deny -> {
+                    AppLog.w("ChatViewModel", "denied: $toolName — ${decision.reason}")
+                    ToolResult("""{"error": ${jsonStr(decision.reason)}}""", isError = true)
+                }
+
+                is Decision.NeedsUser -> {
+                    val approved = askUser(callId, toolName, decision.reason, toolRequiresTree(toolName) && permissions.grantedTree() == null)
+                    if (!approved) {
+                        AppLog.i("ChatViewModel", "user denied: $toolName")
+                        ToolResult("""{"error": "user denied permission for '$toolName'"}""", isError = true)
+                    } else {
+                        // The user's explicit approval IS the grant for this
+                        // call (ASK cleared by the dialog + SAF pick). Only a
+                        // hard DENY can still block it.
+                        if (permissions.getGrant(toolName) == Grant.DENY) {
+                            ToolResult("""{"error": "tool '$toolName' is denied by the user"}""", isError = true)
+                        } else {
+                            executeTool(tool, argumentsJson)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    private fun toolRequiresTree(toolName: String) = toolName.startsWith("fs_")
+
+    private suspend fun executeTool(tool: Tool, argumentsJson: String): ToolResult {
+        AppLog.i("ChatViewModel", "executing tool: ${tool.name} [${tool.riskLevel}]")
+        return try {
+            tool.execute(argumentsJson)
+        } catch (e: Exception) {
+            AppLog.e("ChatViewModel", "tool ${tool.name} crashed", e)
+            ToolResult(e.message ?: "tool crashed", isError = true)
+        }
+    }
+
+    /**
+     * Raises a confirmation dialog and suspends the tool call until the user
+     * answers. NEVER reachable from model output — only the UI completes it.
+     */
+    private suspend fun askUser(callId: String, toolName: String, reason: String, needsDirectory: Boolean): Boolean {
+        val deferred = CompletableDeferred<Boolean>()
+        _confirmation.value = ConfirmationUi(callId, toolName, reason, needsDirectory, deferred)
+        return deferred.await().also { _confirmation.value = null }
+    }
+
+    /** Called from the UI: user approved the confirmation. */
+    fun approveConfirmation() {
+        _confirmation.value?.deferred?.complete(true)
+    }
+
+    /** Called from the UI: user denied the confirmation. */
+    fun denyConfirmation() {
+        _confirmation.value?.deferred?.complete(false)
+    }
+
+    /** Called from the UI after a SAF directory pick. */
+    fun onDirectoryPicked(uri: Uri) {
+        permissions.addTreeGrant(getApplication(), uri)
+        AppLog.i("ChatViewModel", "directory granted: $uri")
+        approveConfirmation()
+    }
 
     init {
         viewModelScope.launch {
             db.sessionDao().latestSession()
                 .flatMapLatest { session ->
                     if (session != null) db.messageDao().forSession(session.id)
-                    else kotlinx.coroutines.flow.flowOf(emptyList())
+                    else flowOf(emptyList())
                 }
                 .collect { entities ->
                     _uiState.value = _uiState.value.copy(
                         messages = entities.map { ChatMessage(it.role, it.text, it.totalTokens) },
-                        isConfigured = settings.isConfigured() && secrets.hasKey(),
+                        isConfigured = settings.isConfigured() && secrets.loadKey(FfiChatClient.SECRET_ALIAS) != null,
                     )
                 }
         }
@@ -101,7 +238,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 .filter { it.id != assistantId }
                 .toFfiHistory()
 
-            when (val outcome = client.send(history, trimmed)) {
+            when (val outcome = client.send(history, trimmed, toolHost)) {
                 is FfiChatClient.SendOutcome.Rejected -> {
                     AppLog.w("ChatViewModel", "send rejected: ${outcome.code} ${outcome.message}")
                     db.messageDao().insert(
@@ -126,7 +263,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                     accumulated.append(event.delta)
                                     // Throttle DB writes: update on every 8th delta.
                                     if (deltaCounter.incrementAndGet() % DELTA_FLUSH_EVERY == 0L) {
-                                        updateAssistantMessage(session.id, assistantId, accumulated.toString(), tokens)
+                                        updateAssistantMessage(session.id, assistantId, accumulated.toString() + toolLines.toString(), tokens)
                                     }
                                 }
                                 is FfiChatClient.StreamEvent.ToolRequested -> {
@@ -158,6 +295,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Emergency stop: cancels the in-flight HTTP request. */
     fun stop() {
         AppLog.i("ChatViewModel", "generation stopped by user")
+        // If a confirmation is pending, deny it so the loop unwinds.
+        _confirmation.value?.deferred?.complete(false)
         streamJob?.cancel()
         streamJob = null
         _uiState.value = _uiState.value.copy(streaming = false, status = "Stopped by user")
@@ -179,8 +318,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return db.sessionDao().latestSessionOnce() ?: error("session vanished after insert")
     }
 
-    private fun ApiSecretStore.hasKey(): Boolean =
-        loadKey(FfiChatClient.SECRET_ALIAS) != null
+    private fun jsonStr(s: String): String {
+        val escaped = s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+        return "\"$escaped\""
+    }
 
     companion object {
         private const val DELTA_FLUSH_EVERY = 8L
