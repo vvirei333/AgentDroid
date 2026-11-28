@@ -127,20 +127,30 @@ fun TrustSection(knownTools: List<Tool>) {
     // -- Platform capabilities --------------------------------------------------
 
     Text("Platform capabilities", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
-    val downloadsEnabled = remember(revision) { permissions.isCapabilityEnabled("downloads_mediastore") }
-    Row(modifier = Modifier.fillMaxWidth()) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text("MediaStore Downloads", style = MaterialTheme.typography.bodyMedium)
-            Text(
-                "Allows downloads_create to write into the public Downloads collection",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    val capabilities = listOf(
+        "downloads_mediastore" to "MediaStore Downloads — allows downloads_create to write into the public Downloads collection",
+        "termux_enabled" to "Termux — allows allowlisted command execution in the Termux app (requires Termux installed and connected)",
+    )
+    capabilities.forEach { (id, description) ->
+        val enabled = remember(revision, id) { permissions.isCapabilityEnabled(id) }
+        Row(modifier = Modifier.fillMaxWidth()) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    id.substringBefore('_').replaceFirstChar { it.uppercase() } +
+                        id.substringAfter('_').replace('_', ' ').replaceFirstChar { it.uppercase() },
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                Text(
+                    description,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Switch(checked = enabled, onCheckedChange = {
+                permissions.setCapabilityEnabled(id, it)
+                revision++
+            })
         }
-        Switch(checked = downloadsEnabled, onCheckedChange = {
-            permissions.setCapabilityEnabled("downloads_mediastore", it)
-            revision++
-        })
     }
 
     // -- Revoke everything (M5) --------------------------------------------------
@@ -156,7 +166,7 @@ fun TrustSection(knownTools: List<Tool>) {
         previewAction = {
             permissions.revokeAllTrust(
                 knownTools.map { it.name },
-                listOf("downloads_mediastore"),
+                listOf("downloads_mediastore", "termux_enabled"),
             )
             revision++
         }

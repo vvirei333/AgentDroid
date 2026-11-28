@@ -31,3 +31,16 @@ val fsDefault = settingsDir.resolve("gradle.properties").let { f ->
 if ((fsEnabled ?: fsDefault ?: "true").toBoolean()) {
     include(":tools:fs")
 }
+
+// M6: :tools:termux is another OPTIONAL module (agentdroid.termux property).
+// It depends on :tools:fs for SAF I/O — excluded together with it.
+val termuxEnabled: String? = gradle.startParameter.projectProperties["agentdroid.termux"]
+val termuxDefault = settingsDir.resolve("gradle.properties").let { f ->
+    if (f.exists()) f.readLines().firstOrNull { it.startsWith("agentdroid.termux=") }?.substringAfter("=") else null
+}
+if ((termuxEnabled ?: termuxDefault ?: "true").toBoolean() &&
+    (fsEnabled ?: fsDefault ?: "true").toBoolean()
+) {
+    include(":tools:termux")
+}
+

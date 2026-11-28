@@ -114,6 +114,29 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             // A broken optional module must never crash the app: start without it.
             AppLog.e("ChatViewModel", "fs module failed to load — file tools disabled", e)
         }
+        // Optional :tools:termux (requires the fs module for SAF I/O).
+        try {
+            val providerClass = Class.forName("app.agentdroid.tools.termux.TermuxToolsProvider")
+            val instance = providerClass.getDeclaredField("INSTANCE").get(null)
+            val provide = providerClass.getDeclaredMethod(
+                "provide",
+                Context::class.java,
+                kotlin.jvm.functions.Function0::class.java,
+                kotlin.jvm.functions.Function0::class.java,
+            )
+            @Suppress("UNCHECKED_CAST")
+            val termuxTools = provide.invoke(
+                instance, context,
+                { permissions.grantedTree() },
+                { permissions.isCapabilityEnabled("termux_enabled") },
+            ) as List<Tool>
+            tools += termuxTools
+            AppLog.i("ChatViewModel", "termux tools registered: ${termuxTools.map { it.name }}")
+        } catch (e: ClassNotFoundException) {
+            AppLog.i("ChatViewModel", "termux module not present in this build — termux tools disabled")
+        } catch (e: Throwable) {
+            AppLog.e("ChatViewModel", "termux module failed to load — termux tools disabled", e)
+        }
         return tools
     }
 
@@ -169,14 +192,18 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private fun toolRequiresTree(toolName: String) = toolName.startsWith("fs_")
+    private fun toolRequiresTree(toolName: String) =
+        toolName.startsWith("fs_") || toolName.startsWith("termux_run")
 
-    /** Platform-side capability check per tool scope (M4: scoped grants). */
+    /** Platform-side capability check per tool scope (M4/M6: scoped grants). */
     private fun platformGrantOk(toolName: String): Boolean = when {
         toolRequiresTree(toolName) -> permissions.grantedTree() != null
         // MediaStore Downloads is bound to its own capability switch.
         toolName == "downloads_create" ->
             permissions.isCapabilityEnabled("downloads_mediastore")
+        // Termux execution: capability switch AND a granted I/O directory.
+        toolName == "termux_run" ->
+            permissions.isCapabilityEnabled("termux_enabled") && permissions.grantedTree() != null
         else -> true
     }
 

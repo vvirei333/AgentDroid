@@ -58,6 +58,9 @@ dependencies {
     if (findProject(":tools:fs") != null) {
         implementation(project(":tools:fs"))
     }
+    if (findProject(":tools:termux") != null) {
+        implementation(project(":tools:termux"))
+    }
 
     // UniFFI generated bindings live in src/main/java/uniffi/agentdroid_ffi
     // (generated from rust/, committed per ARCHITECTURE.md).

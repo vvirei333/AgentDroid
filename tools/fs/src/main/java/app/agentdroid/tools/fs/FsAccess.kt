@@ -73,6 +73,36 @@ class FsAccess(private val context: Context) {
             ToolResult("""{"error": ${jsonStr(it.message ?: "read failed")}}""", isError = true)
         }
 
+    /** Reads a raw text file without JSON wrapping (internal helper for termux I/O). */
+    suspend fun readRaw(treeUri: Uri, fileName: String): String? = runCatching {
+        val docUri = findChild(treeUri, fileName) ?: return@runCatching null
+        context.contentResolver.openInputStream(docUri)?.use {
+            it.readBytes().toString(Charsets.UTF_8)
+        }
+    }.getOrNull()
+
+    /** Creates or overwrites a text file in the granted tree (internal helper). */
+    suspend fun writeTextFile(treeUri: Uri, fileName: String, content: String): Boolean = runCatching {
+        val existing: Uri? = findChild(treeUri, fileName)
+        val docUri: Uri? = existing ?: run {
+            val dirDocId = DocumentsContract.getTreeDocumentId(treeUri)
+            val target = DocumentsContract.buildDocumentUriUsingTree(treeUri, dirDocId)
+            DocumentsContract.createDocument(context.contentResolver, target, "text/plain", fileName)
+        }
+        if (docUri == null) {
+            return@runCatching false
+        }
+        val stream = context.contentResolver.openOutputStream(docUri, "wt")
+        if (stream == null) {
+            return@runCatching false
+        }
+        stream.use {
+            it.write(content.toByteArray(Charsets.UTF_8))
+            it.flush()
+        }
+        true
+    }.getOrDefault(false)
+
     /**
      * Creates an empty (or content-bearing) text file in the granted tree.
      * Returns the created document's metadata so the caller can verify.
@@ -107,7 +137,7 @@ class FsAccess(private val context: Context) {
             ToolResult("""{"error": ${jsonStr(it.message ?: "create failed")}}""", isError = true)
         }
 
-    private fun findChild(treeUri: Uri, fileName: String): Uri? {
+    fun findChild(treeUri: Uri, fileName: String): Uri? {
         val dirDocId = DocumentsContract.getTreeDocumentId(treeUri)
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirDocId)
         context.contentResolver.query(
