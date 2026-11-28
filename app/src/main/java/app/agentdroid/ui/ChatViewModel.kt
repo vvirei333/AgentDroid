@@ -83,6 +83,76 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val messageIdCounter = AtomicLong(0)
     private var streamJob: Job? = null
 
+    // -- Sessions (M7-lite) ---------------------------------------------------
+
+    private val _currentSessionId = MutableStateFlow<Long?>(null)
+    val currentSessionId: StateFlow<Long?> = _currentSessionId.asStateFlow()
+
+    private val _sessions = MutableStateFlow<List<SessionEntity>>(emptyList())
+    val sessions: StateFlow<List<SessionEntity>> = _sessions.asStateFlow()
+
+    /** Opens the most recent session (or none — created on first message). */
+    init {
+        viewModelScope.launch {
+            _currentSessionId.value = db.sessionDao().latestSessionOnce()?.id
+            db.sessionDao().all().collect { list ->
+                _sessions.value = list
+                // Keep a dangling selection from pointing at a deleted session.
+                val current = _currentSessionId.value
+                if (current != null && list.none { it.id == current }) {
+                    _currentSessionId.value = list.firstOrNull()?.id
+                }
+            }
+        }
+        viewModelScope.launch {
+            _currentSessionId
+                .flatMapLatest { id ->
+                    if (id != null) db.messageDao().forSession(id)
+                    else flowOf(emptyList())
+                }
+                .collect { entities ->
+                    _uiState.value = _uiState.value.copy(
+                        messages = entities.map { ChatMessage(it.role, it.text, it.totalTokens) },
+                        isConfigured = settings.isConfigured() && secrets.loadKey(FfiChatClient.SECRET_ALIAS) != null,
+                    )
+                }
+        }
+    }
+
+    fun selectSession(id: Long) {
+        streamJob?.cancel()
+        _uiState.value = _uiState.value.copy(streaming = false)
+        _currentSessionId.value = id
+    }
+
+    fun newSession() {
+        streamJob?.cancel()
+        _uiState.value = _uiState.value.copy(streaming = false)
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            // Collapse an empty "New chat" instead of stacking placeholders.
+            val currentId = _currentSessionId.value
+            val current = currentId?.let { db.sessionDao().byId(it) }
+            if (current != null && db.messageDao().forSessionOnce(current.id).isEmpty() &&
+                current.title == "New chat"
+            ) {
+                return@launch
+            }
+            val id = db.sessionDao().insert(SessionEntity(title = "New chat", createdAt = now, updatedAt = now))
+            _currentSessionId.value = id
+        }
+    }
+
+    fun deleteSession(id: Long) {
+        streamJob?.cancel()
+        _uiState.value = _uiState.value.copy(streaming = false)
+        viewModelScope.launch {
+            db.sessionDao().deleteMessagesOf(id)
+            db.sessionDao().deleteSession(id)
+            // The sessions collector fixes the dangling selection.
+        }
+    }
+
     /**
      * Tool loading. The fs tools are resolved REFLECTIVELY: if the optional
      * module :tools:fs is excluded from the build, the provider class does
@@ -252,22 +322,6 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         approveConfirmation()
     }
 
-    init {
-        viewModelScope.launch {
-            db.sessionDao().latestSession()
-                .flatMapLatest { session ->
-                    if (session != null) db.messageDao().forSession(session.id)
-                    else flowOf(emptyList())
-                }
-                .collect { entities ->
-                    _uiState.value = _uiState.value.copy(
-                        messages = entities.map { ChatMessage(it.role, it.text, it.totalTokens) },
-                        isConfigured = settings.isConfigured() && secrets.loadKey(FfiChatClient.SECRET_ALIAS) != null,
-                    )
-                }
-        }
-    }
-
     /** Re-check configuration (called on screen resume, e.g. after Settings). */
     fun refresh() {
         _uiState.value = _uiState.value.copy(
@@ -280,7 +334,10 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         if (trimmed.isEmpty() || _uiState.value.streaming) return
 
         viewModelScope.launch {
-            val session = getOrCreateSession()
+            val session = currentSession() ?: createSession(trimmed.take(32))
+            if (session.title == "New chat") {
+                db.sessionDao().rename(session.id, trimmed.take(32))
+            }
             val userEntity = MessageEntity(
                 sessionId = session.id, role = "user",
                 text = trimmed, createdAt = System.currentTimeMillis(),
@@ -371,12 +428,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         db.sessionDao().touch(sessionId, System.currentTimeMillis())
     }
 
-    private suspend fun getOrCreateSession(): SessionEntity {
-        val latest = db.sessionDao().latestSessionOnce()
-        if (latest != null) return latest
+    private suspend fun currentSession(): SessionEntity? {
+        val id = _currentSessionId.value ?: return null
+        return db.sessionDao().byId(id)
+    }
+
+    private suspend fun createSession(title: String): SessionEntity {
         val now = System.currentTimeMillis()
-        val id = db.sessionDao().insert(SessionEntity(title = "Chat $now", createdAt = now, updatedAt = now))
-        return db.sessionDao().latestSessionOnce() ?: error("session vanished after insert")
+        val id = db.sessionDao().insert(SessionEntity(title = title, createdAt = now, updatedAt = now))
+        _currentSessionId.value = id
+        return db.sessionDao().byId(id) ?: error("session vanished after insert")
     }
 
     private fun jsonStr(s: String): String {

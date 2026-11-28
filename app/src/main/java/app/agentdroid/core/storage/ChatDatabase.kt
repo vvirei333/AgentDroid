@@ -38,11 +38,29 @@ interface SessionDao {
     @Query("SELECT * FROM sessions ORDER BY updatedAt DESC LIMIT 1")
     suspend fun latestSessionOnce(): SessionEntity?
 
+    @Query("SELECT * FROM sessions ORDER BY updatedAt DESC")
+    fun all(): Flow<List<SessionEntity>>
+
+    @Query("SELECT * FROM sessions WHERE id = :id")
+    suspend fun byId(id: Long): SessionEntity?
+
     @Insert
     suspend fun insert(session: SessionEntity): Long
 
     @Query("UPDATE sessions SET updatedAt = :time WHERE id = :id")
     suspend fun touch(id: Long, time: Long)
+
+    @Query("UPDATE sessions SET title = :title WHERE id = :id")
+    suspend fun rename(id: Long, title: String)
+
+    @Query("DELETE FROM messages WHERE sessionId = :sessionId")
+    suspend fun deleteMessagesOf(sessionId: Long)
+
+    @Query("DELETE FROM sessions WHERE id = :id")
+    suspend fun deleteSession(id: Long)
+
+    @Query("DELETE FROM sessions")
+    suspend fun deleteAllSessions()
 }
 
 @Dao

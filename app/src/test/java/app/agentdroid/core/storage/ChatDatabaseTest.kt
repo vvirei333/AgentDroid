@@ -8,6 +8,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -70,5 +71,47 @@ class ChatDatabaseTest {
         assertEquals(id, updated.id)
         assertEquals("streamed!", updated.text)
         assertEquals(7L, updated.totalTokens)
+    }
+
+    // -- Multi-session support (M7-lite) --------------------------------------
+
+    @Test
+    fun `sessions are listed newest-first`() = runTest {
+        db.sessionDao().insert(SessionEntity(title = "old", createdAt = 1000, updatedAt = 1000))
+        db.sessionDao().insert(SessionEntity(title = "new", createdAt = 2000, updatedAt = 2000))
+        val sessions = db.sessionDao().all().first()
+        assertEquals(listOf("new", "old"), sessions.map { it.title })
+    }
+
+    @Test
+    fun `delete session removes its messages`() = runTest {
+        val now = 1000L
+        val sessionId = db.sessionDao().insert(SessionEntity(title = "t", createdAt = now, updatedAt = now))
+        db.messageDao().insert(MessageEntity(sessionId = sessionId, role = "user", text = "x", createdAt = now))
+        db.sessionDao().deleteMessagesOf(sessionId)
+        db.sessionDao().deleteSession(sessionId)
+
+        assertTrue(db.messageDao().forSessionOnce(sessionId).isEmpty())
+        assertTrue(db.sessionDao().all().first().isEmpty())
+    }
+
+    @Test
+    fun `deleting one session keeps the other intact`() = runTest {
+        val a = db.sessionDao().insert(SessionEntity(title = "a", createdAt = 1, updatedAt = 1))
+        val b = db.sessionDao().insert(SessionEntity(title = "b", createdAt = 2, updatedAt = 2))
+        db.messageDao().insert(MessageEntity(sessionId = a, role = "user", text = "in-a", createdAt = 3))
+
+        db.sessionDao().deleteMessagesOf(b)
+        db.sessionDao().deleteSession(b)
+
+        assertEquals(listOf("a"), db.sessionDao().all().first().map { it.title })
+        assertEquals("in-a", db.messageDao().forSessionOnce(a).first().text)
+    }
+
+    @Test
+    fun `rename updates title`() = runTest {
+        val id = db.sessionDao().insert(SessionEntity(title = "New chat", createdAt = 1, updatedAt = 1))
+        db.sessionDao().rename(id, "agent_test.txt")
+        assertEquals("agent_test.txt", db.sessionDao().all().first().first().title)
     }
 }

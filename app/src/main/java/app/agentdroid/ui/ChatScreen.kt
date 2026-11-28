@@ -11,6 +11,8 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -27,13 +29,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -46,16 +55,23 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import androidx.lifecycle.viewmodel.compose.viewModel
 
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
+fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
     val confirmation by viewModel.confirmation.collectAsState()
+    val sessions by viewModel.sessions.collectAsState()
+    var showSessions by remember { mutableStateOf(false) }
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
 
@@ -107,6 +123,51 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
         )
     }
 
+    // Session switcher (M7-lite).
+    if (showSessions) {
+        ModalBottomSheet(onDismissRequest = { showSessions = false }) {
+            Text(
+                "Sessions",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+            LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+                if (sessions.isEmpty()) {
+                    item { Text("No sessions yet.", modifier = Modifier.padding(16.dp)) }
+                }
+                items(sessions, key = { it.id }) { session ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clickable {
+                                    viewModel.selectSession(session.id)
+                                    showSessions = false
+                                }
+                                .padding(8.dp),
+                        ) {
+                            Text(session.title, style = MaterialTheme.typography.bodyMedium)
+                            Text(
+                                SimpleDateFormat("dd.MM HH:mm", Locale.US)
+                                    .format(Date(session.updatedAt)),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { viewModel.deleteSession(session.id) }) {
+                            Icon(Icons.Filled.Delete, contentDescription = "Delete session")
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Auto-scroll to the newest message while streaming.
     LaunchedEffect(state.messages.size, state.messages.lastOrNull()?.text?.length) {
         if (state.messages.isNotEmpty()) {
@@ -120,6 +181,23 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
             .imePadding()
             .padding(horizontal = 8.dp)
     ) {
+        // Top bar: sessions switcher + new chat (M7-lite).
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                "AgentDroid",
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.weight(1f),
+            )
+            IconButton(onClick = { showSessions = true }) {
+                Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Sessions")
+            }
+            IconButton(onClick = { viewModel.newSession() }) {
+                Icon(Icons.Filled.Add, contentDescription = "New chat")
+            }
+        }
         state.status?.let { status ->
             Text(
                 status,
@@ -138,12 +216,21 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
         ) {
             if (!state.isConfigured && state.messages.isEmpty()) {
                 item {
-                    Text(
-                        "Configure a provider (base URL, model, API key) in Settings to start chatting.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 32.dp),
-                    )
+                    Column(modifier = Modifier.padding(top = 48.dp)) {
+                        Text(
+                            "Welcome to AgentDroid",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                        Text(
+                            "Connect any OpenAI-compatible provider (base URL, model, " +
+                                "API key) to start chatting, then grant the agent " +
+                                "capabilities in Settings → Autonomous Mode at your own pace.",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                        )
+                        Button(onClick = onOpenSettings) { Text("Open Settings") }
+                    }
                 }
             }
             itemsIndexed(state.messages) { index, message ->
@@ -189,9 +276,12 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
     }
 }
 
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = false) {
     val isUser = message.role == "user"
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+    var copied by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart,
@@ -201,7 +291,17 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
                 containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer
                 else MaterialTheme.colorScheme.surfaceVariant
             ),
-            modifier = Modifier.widthIn(max = 340.dp),
+            modifier = Modifier
+                .widthIn(max = 340.dp)
+                .combinedClickable(
+                    onClick = {},
+                    onLongClick = {
+                        if (message.text.isNotEmpty()) {
+                            clipboard.setText(AnnotatedString(message.text))
+                            copied = true
+                        }
+                    },
+                ),
         ) {
             Column(modifier = Modifier.padding(10.dp)) {
                 if (showTypingIndicator) {
@@ -209,12 +309,20 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
                 } else {
                     Text(message.text, style = MaterialTheme.typography.bodyMedium)
                 }
-                message.totalTokens?.let {
+                if (copied) {
                     Text(
-                        "$it tokens",
+                        "Copied",
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        color = MaterialTheme.colorScheme.primary,
                     )
+                } else {
+                    message.totalTokens?.let {
+                        Text(
+                            "$it tokens",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         }

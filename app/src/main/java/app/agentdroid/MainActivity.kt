@@ -78,7 +78,7 @@ fun AppScaffold() {
             startDestination = "chat",
             modifier = Modifier.padding(padding),
         ) {
-            composable("chat") { ChatScreen() }
+            composable("chat") { ChatScreen(onOpenSettings = { navController.navigate("settings") }) }
             composable("activity") { ActivityScreen() }
             composable("settings") { SettingsScreen() }
         }
