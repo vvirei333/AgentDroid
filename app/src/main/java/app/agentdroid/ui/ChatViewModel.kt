@@ -20,10 +20,12 @@ import app.agentdroid.core.storage.MessageEntity
 import app.agentdroid.core.storage.Redactor
 import app.agentdroid.core.storage.SessionEntity
 import app.agentdroid.core.tools.GetDeviceInfoTool
+import app.agentdroid.core.storage.AuditLog
 import app.agentdroid.core.tools.ToolRegistry
 import app.agentdroid.permission.Decision
 import app.agentdroid.permission.Grant
 import app.agentdroid.permission.PermissionManager
+import app.agentdroid.permission.ToolPolicy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -67,8 +69,9 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         .build()
     private val settings = ChatSettings(application)
     private val secrets = ApiSecretStore(application)
-    private val permissions = PermissionManager(application).apply { restore(application) }
+    private val permissions = PermissionManager.get(application)
     private val toolRegistry = ToolRegistry(loadTools(application))
+    private val audit = AuditLog(db.auditDao())
     private val client = FfiChatClient(settings, secrets, toolRegistry)
 
     private val _uiState = MutableStateFlow(ChatUiState())
@@ -117,12 +120,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val tool = toolRegistry.get(toolName)
                 ?: return ToolResult("""{"error": "unknown tool '$toolName'"}""", isError = true)
 
-            val decision = permissions.evaluate(
-                toolName,
-                tool.riskLevel,
-                hasPlatformGrant = !(toolRequiresTree(toolName)) || permissions.grantedTree() != null,
-            )
+            val decision = permissions.evaluate(toolName, tool.riskLevel, hasPlatformGrant = platformGrantOk(toolName))
             AppLog.i("ChatViewModel", "permission for $toolName: $decision")
+            audit.append(
+                when (decision) {
+                    is Decision.Allow -> "EXECUTED"
+                    is Decision.Deny -> "DENIED"
+                    is Decision.NeedsUser -> "TOOL_REQUESTED"
+                },
+                toolName, decision.toString().take(200),
+            )
 
             return when (decision) {
                 is Decision.Allow -> executeTool(tool, argumentsJson)
@@ -136,14 +143,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                     val approved = askUser(callId, toolName, decision.reason, toolRequiresTree(toolName) && permissions.grantedTree() == null)
                     if (!approved) {
                         AppLog.i("ChatViewModel", "user denied: $toolName")
+                        audit.append("DENIED", toolName, "user denied confirmation")
                         ToolResult("""{"error": "user denied permission for '$toolName'"}""", isError = true)
                     } else {
                         // The user's explicit approval IS the grant for this
                         // call (ASK cleared by the dialog + SAF pick). Only a
                         // hard DENY can still block it.
-                        if (permissions.getGrant(toolName) == Grant.DENY) {
+                        if (permissions.getPolicy(toolName).grant == Grant.DENY) {
+                            audit.append("DENIED", toolName, "policy DENY")
                             ToolResult("""{"error": "tool '$toolName' is denied by the user"}""", isError = true)
                         } else {
+                            audit.append("EXECUTED", toolName, "confirmed by user")
                             executeTool(tool, argumentsJson)
                         }
                     }
@@ -153,6 +163,15 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     private fun toolRequiresTree(toolName: String) = toolName.startsWith("fs_")
+
+    /** Platform-side capability check per tool scope (M4: scoped grants). */
+    private fun platformGrantOk(toolName: String): Boolean = when {
+        toolRequiresTree(toolName) -> permissions.grantedTree() != null
+        // MediaStore Downloads is bound to its own capability switch.
+        toolName == "downloads_create" ->
+            permissions.isCapabilityEnabled("downloads_mediastore")
+        else -> true
+    }
 
     private suspend fun executeTool(tool: Tool, argumentsJson: String): ToolResult {
         AppLog.i("ChatViewModel", "executing tool: ${tool.name} [${tool.riskLevel}]")
@@ -174,9 +193,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         return deferred.await().also { _confirmation.value = null }
     }
 
-    /** Called from the UI: user approved the confirmation. */
-    fun approveConfirmation() {
-        _confirmation.value?.deferred?.complete(true)
+    /** Called from the UI: user approved the confirmation (optionally persistent). */
+    fun approveConfirmation(always: Boolean = false) {
+        val conf = _confirmation.value ?: return
+        if (always && !conf.needsDirectory) {
+            // "Always allow" binds to THIS tool only, never to other tools.
+            // Sensitive tools are excluded by evaluate() regardless.
+            permissions.setPolicy(conf.toolName, ToolPolicy(Grant.ALLOW_PERSISTENT))
+            AppLog.i("ChatViewModel", "persistent grant set for ${conf.toolName}")
+            audit.append("GRANT_SET", conf.toolName, "ALLOW_PERSISTENT set by user")
+        }
+        conf.deferred.complete(true)
     }
 
     /** Called from the UI: user denied the confirmation. */

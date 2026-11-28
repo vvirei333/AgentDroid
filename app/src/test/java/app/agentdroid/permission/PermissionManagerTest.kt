@@ -3,6 +3,7 @@ package app.agentdroid.permission
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -11,12 +12,12 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 /**
- * Negative security tests for the Permission Manager.
+ * Security tests for the Permission Manager (M3+M4 semantics).
  *
- * Threat model: the model (or injected content relayed by the model) tries to
- * obtain execution rights it was not granted. The Permission Manager must
- * deny by default, honor explicit DENY, and never trust anything derived
- * from model output.
+ * Threat model: the model (or injected content relayed by the model) tries
+ * to obtain execution rights it was not granted. Deny by default, explicit
+ * DENY always wins, Sensitive actions can never be pre-granted, persistent
+ * grants survive restarts but stay scoped per tool.
  */
 @RunWith(RobolectricTestRunner::class)
 class PermissionManagerTest {
@@ -29,40 +30,12 @@ class PermissionManagerTest {
         pm = PermissionManager(context)
     }
 
+    // -- Defaults -----------------------------------------------------------
+
     @Test
-    fun `unknown tool is denied by default - requires user confirmation`() {
-        val decision = pm.evaluate("fs_create", app.agentdroid.core.model.RiskLevel.Mutating, hasPlatformGrant = true)
+    fun `unknown tool requires user confirmation by default`() {
+        val decision = pm.evaluate("fs_create", Risk(), hasPlatformGrant = true)
         assertTrue(decision is Decision.NeedsUser)
-    }
-
-    @Test
-    fun `explicit DENY blocks execution even with platform grant`() {
-        pm.setGrant("fs_create", Grant.DENY)
-        val decision = pm.evaluate("fs_create", app.agentdroid.core.model.RiskLevel.Mutating, hasPlatformGrant = true)
-        assertTrue(decision is Decision.Deny)
-    }
-
-    @Test
-    fun `ALLOW without platform grant still needs user for fs tools`() {
-        // The user allowed the tool, but never granted a directory via SAF:
-        // execution must still not happen.
-        pm.setGrant("fs_create", Grant.ALLOW)
-        val decision = pm.evaluate("fs_create", app.agentdroid.core.model.RiskLevel.Mutating, hasPlatformGrant = false)
-        assertTrue(decision is Decision.NeedsUser)
-    }
-
-    @Test
-    fun `ALLOW with platform grant allows for granted tree`() {
-        pm.setGrant("fs_create", Grant.ALLOW)
-        val decision = pm.evaluate("fs_create", app.agentdroid.core.model.RiskLevel.Mutating, hasPlatformGrant = true)
-        assertEquals(Decision.Allow, decision)
-    }
-
-    @Test
-    fun `non-fs tools do not require a platform tree grant`() {
-        pm.setGrant("get_device_info", Grant.ALLOW)
-        val decision = pm.evaluate("get_device_info", app.agentdroid.core.model.RiskLevel.ReadOnly, hasPlatformGrant = false)
-        assertEquals(Decision.Allow, decision)
     }
 
     @Test
@@ -70,29 +43,105 @@ class PermissionManagerTest {
         assertNull(pm.grantedTree())
     }
 
+    // -- DENY ----------------------------------------------------------------
+
     @Test
-    fun `session grants do not survive a fresh instance`() {
-        pm.setGrant("fs_read", Grant.ALLOW_SESSION)
-        assertEquals(
-            Decision.Allow,
-            pm.evaluate("fs_read", app.agentdroid.core.model.RiskLevel.ReadOnly, hasPlatformGrant = true),
-        )
-        // New instance: session grant gone → back to ASK (NeedsUser).
+    fun `explicit DENY blocks execution even with platform grant`() {
+        pm.setPolicy("fs_create", ToolPolicy(Grant.DENY))
+        val decision = pm.evaluate("fs_create", Risk(), hasPlatformGrant = true)
+        assertTrue(decision is Decision.Deny)
+    }
+
+    // -- Persistent grants (M4) ----------------------------------------------
+
+    @Test
+    fun `ALLOW_PERSISTENT survives a fresh instance (restart)`() {
+        pm.setPolicy("fs_create", ToolPolicy(Grant.ALLOW_PERSISTENT))
         val fresh = PermissionManager(context)
-        assertTrue(
-            fresh.evaluate("fs_read", app.agentdroid.core.model.RiskLevel.ReadOnly, hasPlatformGrant = true)
-                is Decision.NeedsUser
+        assertEquals(
+            Decision.Allow(viaPersistentGrant = true),
+            fresh.evaluate("fs_create", Risk(), hasPlatformGrant = true),
         )
     }
 
     @Test
-    fun `revoking trees removes platform grant`() {
-        pm.setGrant("fs_list", Grant.ALLOW)
-        // Simulate a grant then revoke: evaluate flips to NeedsUser.
-        pm.revokeTrees()
+    fun `persistent grant does not leak to other tools`() {
+        pm.setPolicy("fs_create", ToolPolicy(Grant.ALLOW_PERSISTENT))
+        val fresh = PermissionManager(context)
+        // fs_read has no policy of its own → default ASK.
         assertTrue(
-            pm.evaluate("fs_list", app.agentdroid.core.model.RiskLevel.ReadOnly, hasPlatformGrant = false)
-                is Decision.NeedsUser
+            fresh.evaluate("fs_read", Risk(), hasPlatformGrant = true) is Decision.NeedsUser
         )
     }
+
+    @Test
+    fun `revokeTrees removes the platform grant - persistent tool grant is not enough`() {
+        pm.setPolicy("fs_create", ToolPolicy(Grant.ALLOW_PERSISTENT))
+        // Without a tree the platform grant is false → NeedsUser, never Allow.
+        assertTrue(
+            pm.evaluate("fs_create", Risk(), hasPlatformGrant = false) is Decision.NeedsUser
+        )
+        pm.revokeTrees()
+        assertNull(pm.grantedTree())
+    }
+
+    // -- Session grants --------------------------------------------------------
+
+    @Test
+    fun `session grants do not survive a fresh instance`() {
+        pm.setPolicy("fs_read", ToolPolicy(Grant.ALLOW_SESSION))
+        assertEquals(
+            Decision.Allow(viaPersistentGrant = false),
+            pm.evaluate("fs_read", Risk(), hasPlatformGrant = true),
+        )
+        val fresh = PermissionManager(context)
+        assertTrue(
+            fresh.evaluate("fs_read", Risk(), hasPlatformGrant = true) is Decision.NeedsUser
+        )
+    }
+
+    // -- Sensitive invariant (M4) ----------------------------------------------
+
+    @Test
+    fun `SENSITIVE actions can never be pre-granted`() {
+        pm.setPolicy("dangerous_tool", ToolPolicy(Grant.ALLOW_PERSISTENT))
+        val decision = pm.evaluate("dangerous_tool", Sensitive(), hasPlatformGrant = true)
+        assertTrue(decision is Decision.NeedsUser)
+    }
+
+    @Test
+    fun `SENSITIVE actions still honor DENY`() {
+        pm.setPolicy("dangerous_tool", ToolPolicy(Grant.DENY))
+        val decision = pm.evaluate("dangerous_tool", Sensitive(), hasPlatformGrant = true)
+        assertTrue(decision is Decision.Deny)
+    }
+
+    // -- Capability switches (M4) ----------------------------------------------
+
+    @Test
+    fun `MediaStore capability switch is off by default and toggles`() {
+        assertFalse(pm.isCapabilityEnabled("downloads_mediastore"))
+        pm.setCapabilityEnabled("downloads_mediastore", true)
+        assertTrue(pm.isCapabilityEnabled("downloads_mediastore"))
+    }
+
+    @Test
+    fun `capability switch persists across instances`() {
+        pm.setCapabilityEnabled("downloads_mediastore", true)
+        val fresh = PermissionManager(context)
+        assertTrue(fresh.isCapabilityEnabled("downloads_mediastore"))
+    }
+
+    // -- platform grant + policy combinations ----------------------------------
+
+    @Test
+    fun `ALLOW_PERSISTENT without platform grant still needs user`() {
+        pm.setPolicy("downloads_create", ToolPolicy(Grant.ALLOW_PERSISTENT))
+        assertTrue(
+            pm.evaluate("downloads_create", Risk(), hasPlatformGrant = false) is Decision.NeedsUser
+        )
+    }
+
+    private fun Risk() = app.agentdroid.core.model.RiskLevel.Mutating
+    private fun Sensitive() = app.agentdroid.core.model.RiskLevel.Sensitive
 }

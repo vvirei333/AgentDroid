@@ -118,5 +118,7 @@ fun SettingsScreen() {
         savedNotice?.let {
             Text(it, color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 8.dp))
         }
+
+        TrustSection()
     }
 }

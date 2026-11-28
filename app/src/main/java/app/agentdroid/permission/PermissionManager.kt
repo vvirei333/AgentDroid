@@ -5,30 +5,43 @@ import android.content.SharedPreferences
 import android.net.Uri
 import app.agentdroid.core.model.RiskLevel
 import app.agentdroid.core.model.Tool
+import org.json.JSONArray
+import org.json.JSONObject
 
 /**
  * Grant decision for one tool call.
  */
 sealed interface Decision {
-    /** Execute immediately (grant exists and covers the risk level). */
-    data object Allow : Decision
+    /** Execute immediately (grant exists and covers the scope). */
+    data class Allow(val viaPersistentGrant: Boolean) : Decision
     /** Hard deny — return an error result to the model. */
     data class Deny(val reason: String) : Decision
     /** Needs the user: show confirmation / launch the SAF picker. */
     data class NeedsUser(val reason: String) : Decision
 }
 
-/** Persistent grant states per tool (or per capability group). */
+/**
+ * Grant states per tool.
+ *
+ * Scope rules (M4): a persistent grant is tied to the tool AND its declared
+ * scope. File tools can only ever operate inside user-granted SAF trees
+ * (enforced by construction in tools/fs); downloads_create is bound to the
+ * MediaStore Downloads collection only. One grant never leaks into another
+ * tool's domain.
+ */
 enum class Grant {
-    /** Always ask the user before executing. */
+    /** Always ask the user before executing (default for new tools). */
     ASK,
     /** Deny outright — never executed. */
     DENY,
-    /** Granted until revoked. */
-    ALLOW,
-    /** Granted for this session only (in-memory). */
+    /** Granted for this session only (in-memory, lost on process death). */
     ALLOW_SESSION,
+    /** Persistently granted: survives restarts, still scoped per tool. */
+    ALLOW_PERSISTENT,
 }
+
+/** Persisted policy for one tool. */
+data class ToolPolicy(val grant: Grant, val scopes: Set<String> = emptySet())
 
 /**
  * Central Permission Manager.
@@ -36,11 +49,12 @@ enum class Grant {
  * Guarantees (ARCHITECTURE.md §6, §10.2):
  * - The ONLY entry point between the agent loop and tool execution.
  *   The model cannot reach execution without passing evaluate() here.
- * - Grants are stored app-side (prefs / Keystore-adjacent), outside any
- *   model-visible context. Nothing in the model's request can create,
- *   extend, or bypass a grant — evaluate() takes no model-controlled input.
- * - SAF tree URIs are persisted with the platform's own permission system;
- *   file tools cannot operate outside the granted tree by construction.
+ * - Grants are stored app-side (prefs), outside any model-visible context.
+ *   Nothing in the model's request can create, extend, or bypass a grant —
+ *   evaluate() takes no model-controlled input.
+ * - Sensitive-risk tools can NEVER hold ALLOW_PERSISTENT or ALLOW_SESSION:
+ *   they always require a live user confirmation.
+ * - SAF tree URIs are persisted with the platform's own permission system.
  */
 class PermissionManager(context: Context) {
 
@@ -53,7 +67,7 @@ class PermissionManager(context: Context) {
     /** In-memory session grants (lost on process death). */
     private val sessionGrants = mutableSetOf<String>()
 
-    /** Restores persisted SAF grants. Call once at startup. */
+    /** Restores persisted SAF grants and policies. Call once at startup. */
     fun restore(context: Context) {
         prefs.getStringSet(KEY_TREES, emptySet())?.forEach { encoded ->
             runCatching { treeUris.add(Uri.parse(encoded)) }
@@ -85,7 +99,7 @@ class PermissionManager(context: Context) {
         }
     }
 
-    /** Current granted tree (single-tree model for M3). Null = none granted. */
+    /** Current granted tree (single-tree model). Null = none granted. */
     fun grantedTree(): Uri? = treeUris.lastOrNull()
 
     fun revokeTrees() {
@@ -93,52 +107,97 @@ class PermissionManager(context: Context) {
         prefs.edit().remove(KEY_TREES).apply()
     }
 
-    fun getGrant(toolName: String): Grant {
-        val stored = prefs.getString(grantKey(toolName), null)
-        if (stored != null) return Grant.valueOf(stored)
-        return if (sessionGrants.contains(toolName)) Grant.ALLOW_SESSION else Grant.ASK
+    fun listTreeGrants(): List<Uri> = synchronized(treeUris) { treeUris.toList() }
+
+    // -- Capability switches (platform-side, e.g. MediaStore Downloads) ----
+
+    /** True when the user enabled a platform capability (e.g. Downloads). */
+    fun isCapabilityEnabled(capability: String): Boolean =
+        prefs.getBoolean(capabilityKey(capability), false)
+
+    fun setCapabilityEnabled(capability: String, enabled: Boolean) {
+        prefs.edit().putBoolean(capabilityKey(capability), enabled).apply()
     }
 
-    /** Persists a user-made grant decision. */
-    fun setGrant(toolName: String, grant: Grant) {
-        when (grant) {
-            Grant.ALLOW_SESSION -> sessionGrants.add(toolName)
-            Grant.ASK -> sessionGrants.remove(toolName)
+    // -- Tool policies ------------------------------------------------------
+
+    fun getPolicy(toolName: String): ToolPolicy {
+        val raw = prefs.getString(policyKey(toolName), null) ?: run {
+            return if (sessionGrants.contains(toolName)) ToolPolicy(Grant.ALLOW_SESSION)
+            else ToolPolicy(Grant.ASK)
+        }
+        return runCatching {
+            val obj = JSONObject(raw)
+            ToolPolicy(
+                grant = Grant.valueOf(obj.getString("grant")),
+                scopes = obj.optJSONArray("scopes")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
+            )
+        }.getOrDefault(ToolPolicy(Grant.ASK))
+    }
+
+    /** Persists a user-made grant decision, optionally scope-bound. */
+    fun setPolicy(toolName: String, policy: ToolPolicy) {
+        when (policy.grant) {
+            Grant.ALLOW_SESSION -> {
+                sessionGrants.add(toolName)
+                prefs.edit().remove(policyKey(toolName)).apply()
+            }
+            Grant.ASK -> {
+                sessionGrants.remove(toolName)
+                prefs.edit().remove(policyKey(toolName)).apply()
+            }
             else -> {
                 sessionGrants.remove(toolName)
-                prefs.edit().putString(grantKey(toolName), grant.name).apply()
+                val obj = JSONObject().apply {
+                    put("grant", policy.grant.name)
+                    put("scopes", JSONArray(policy.scopes.toList()))
+                }
+                prefs.edit().putString(policyKey(toolName), obj.toString()).apply()
             }
         }
     }
 
-    /**
-     * The ONLY gate between the agent loop and tool execution.
-     *
-     * @param riskLevel the tool's declared risk
-     * @param hasPlatformGrant extra platform-side capability already secured
-     *        (e.g. a persisted SAF tree for file tools)
-     */
+    /** The ONLY gate between the agent loop and tool execution. */
     fun evaluate(toolName: String, riskLevel: RiskLevel, hasPlatformGrant: Boolean): Decision {
-        when (getGrant(toolName)) {
-            Grant.DENY -> return Decision.Deny("tool '$toolName' is denied by the user")
-            Grant.ALLOW, Grant.ALLOW_SESSION -> {
-                return if (hasPlatformGrant || !requiresPlatformGrant(toolName)) {
-                    Decision.Allow
-                } else {
-                    Decision.NeedsUser("no directory granted yet — pick one to allow access")
-                }
-            }
-            Grant.ASK -> return Decision.NeedsUser(
-                "tool '$toolName' requires confirmation before execution"
+        // Hard DENY always wins, even for Sensitive actions.
+        if (getPolicy(toolName).grant == Grant.DENY) {
+            return Decision.Deny("tool '$toolName' is denied by the user")
+        }
+        // Sensitive actions can never be pre-granted — live confirmation only.
+        if (riskLevel == RiskLevel.Sensitive) {
+            return Decision.NeedsUser(
+                "sensitive action '$toolName' always requires confirmation"
             )
         }
+        return when (getPolicy(toolName).grant) {
+            Grant.ALLOW_SESSION, Grant.ALLOW_PERSISTENT ->
+                if (hasPlatformGrant) Decision.Allow(viaPersistentGrant = getPolicy(toolName).grant == Grant.ALLOW_PERSISTENT)
+                else Decision.NeedsUser("no platform access granted yet for '$toolName'")
+            Grant.ASK -> Decision.NeedsUser("tool '$toolName' requires confirmation before execution")
+            Grant.DENY -> Decision.Deny("tool '$toolName' is denied by the user")
+        }
     }
 
-    private fun requiresPlatformGrant(toolName: String) = toolName.startsWith("fs_")
-
-    private fun grantKey(toolName: String) = "grant_$toolName"
+    private fun policyKey(toolName: String) = "policy_$toolName"
+    private fun capabilityKey(capability: String) = "capability_$capability"
 
     companion object {
         private const val KEY_TREES = "saf_trees"
+
+        /**
+         * Single shared instance: in-memory state (tree list, session grants)
+         * must be identical for the ToolHost and the Trust screen, otherwise
+         * a revoke in Settings wouldn't affect the running host.
+         */
+        @Volatile
+        private var shared: PermissionManager? = null
+
+        fun get(context: Context): PermissionManager =
+            shared ?: synchronized(this) {
+                shared ?: PermissionManager(context.applicationContext).also {
+                    it.restore(context.applicationContext)
+                    shared = it
+                }
+            }
     }
 }

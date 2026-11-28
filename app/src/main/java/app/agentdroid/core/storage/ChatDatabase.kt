@@ -60,10 +60,11 @@ interface MessageDao {
     suspend fun update(message: MessageEntity)
 }
 
-@Database(entities = [SessionEntity::class, MessageEntity::class], version = 1, exportSchema = true)
+@Database(entities = [SessionEntity::class, MessageEntity::class, AuditEvent::class], version = 2, exportSchema = true)
 abstract class ChatDatabase : RoomDatabase() {
     abstract fun sessionDao(): SessionDao
     abstract fun messageDao(): MessageDao
+    abstract fun auditDao(): AuditDao
 
     companion object {
         const val NAME = "agentdroid.db"

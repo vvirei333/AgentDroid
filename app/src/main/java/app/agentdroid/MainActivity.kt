@@ -7,6 +7,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Chat
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -21,6 +22,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
+import app.agentdroid.ui.ActivityScreen
 import app.agentdroid.ui.ChatScreen
 import app.agentdroid.ui.SettingsScreen
 import app.agentdroid.ui.theme.AgentDroidTheme
@@ -44,6 +46,7 @@ fun AppScaffold() {
     val navController = rememberNavController()
     val destinations = listOf(
         TopDestination("chat", "Chat", Icons.AutoMirrored.Filled.Chat),
+        TopDestination("activity", "Activity", Icons.Filled.History),
         TopDestination("settings", "Settings", Icons.Filled.Settings),
     )
     val backStackEntry by navController.currentBackStackEntryAsState()
@@ -76,6 +79,7 @@ fun AppScaffold() {
             modifier = Modifier.padding(padding),
         ) {
             composable("chat") { ChatScreen() }
+            composable("activity") { ActivityScreen() }
             composable("settings") { SettingsScreen() }
         }
     }

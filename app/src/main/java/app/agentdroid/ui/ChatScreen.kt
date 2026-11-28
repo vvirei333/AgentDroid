@@ -90,12 +90,19 @@ fun ChatScreen(viewModel: ChatViewModel = viewModel()) {
                 )
             },
             confirmButton = {
-                TextButton(onClick = {
-                    if (conf.needsDirectory) dirPicker.launch(null) else viewModel.approveConfirmation()
-                }) { Text(if (conf.needsDirectory) "Grant" else "Allow") }
-            },
-            dismissButton = {
-                TextButton(onClick = { viewModel.denyConfirmation() }) { Text("Deny") }
+                Row {
+                    if (conf.needsDirectory) {
+                        TextButton(onClick = { dirPicker.launch(null) }) { Text("Grant") }
+                    } else {
+                        TextButton(onClick = { viewModel.denyConfirmation() }) { Text("Deny") }
+                        TextButton(onClick = { viewModel.approveConfirmation() }) { Text("Allow") }
+                        // Persistent grant binds to THIS tool only; scope is
+                        // still limited by the tool's own restrictions.
+                        TextButton(onClick = { viewModel.approveConfirmation(always = true) }) {
+                            Text("Always")
+                        }
+                    }
+                }
             },
         )
     }

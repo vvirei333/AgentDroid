@@ -87,10 +87,10 @@ class FsCreateTool : FsTool() {
 object FsToolsProvider {
     fun provide(context: android.content.Context, grantedTree: () -> android.net.Uri?): List<Tool> {
         val access = FsAccess(context)
-        val tools = listOf(FsListTool(), FsReadTool(), FsCreateTool())
+        val tools = listOf(FsListTool(), FsReadTool(), FsCreateTool(), DownloadsCreateTool(context))
         tools.forEach {
-            it.access = access
-            it.grantedTree = grantedTree
+            (it as? FsTool)?.access = access
+            (it as? FsTool)?.grantedTree = grantedTree
         }
         return tools
     }
