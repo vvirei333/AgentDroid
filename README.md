@@ -4,10 +4,11 @@ Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a
 client / orchestrator. No backend, no accounts, no telemetry.
 
-**Status: M1–M6 implemented and verified on-device (Redmi 10C, Android 16).**
-Chat with streaming → agent loop with tool calling → permission manager with
-scoped persistent grants → Trust Screen → SAF/MediaStore file tools →
-allowlisted Termux integration → audit log.
+**Status: M1–M7-lite shipped, v0.1.2 released.** Verified on-device (Redmi 10C,
+Android 16 / SDK 36): streaming chat → agent loop with tool calling → permission
+manager with scoped persistent grants → Trust Screen → SAF + MediaStore file
+tools → allowlisted Termux → device actions (browser, app launch, alarms) →
+audit log → multi-session chat → EN/RU interface.
 
 ## Core principles
 
@@ -16,25 +17,45 @@ allowlisted Termux integration → audit log.
 - **The model never grants itself anything**: all permission checks happen in
   Kotlin (PermissionManager), outside the model-controlled execution flow.
 - **Autonomy inside user-defined boundaries**: per-tool and per-directory
-  grants, batch trust presets, one-tap revoke of everything.
+  grants, per-target grants for device actions (this site, this app, alarms),
+  batch trust presets, one-tap revoke of everything.
 - **Full audit trail**: every permission decision and tool execution is
-  recorded (Audit Log tab). The model cannot write there.
+  recorded (Activity tab). The model cannot write there.
 - **Optional modules are physically excluded** from the APK when disabled
   (Gradle property + reflective tool discovery) — verified, not a flag.
 - **Rust core, Kotlin platform**: the agent loop, provider transport and
   message model live in Rust (UniFFI bridge); tools that need Android APIs
   live in Kotlin.
+- **Interface language is independent of the system locale** (English /
+  Русский), switchable at runtime without recreating the Activity and without
+  interrupting an in-flight stream.
 
 ## Milestones (all verified on-device)
 
 | Milestone | What shipped | Report |
 |-----------|--------------|--------|
 | M1 | Rust runtime (UniFFI), streaming chat, Room sessions, Keystore key storage, file logger | [docs/M1_REPORT.md](docs/M1_REPORT.md) |
-| M2 | Agent loop: Tool Registry, tool-call parsing, pull-based ToolHost, iteration limits | [docs/M2 is part of M2 commit history; acceptance: model calls get_device_info autonomously] |
+| M2 | Agent loop: Tool Registry, tool-call parsing, pull-based ToolHost, iteration limits | acceptance: model calls `get_device_info` autonomously |
 | M3 | PermissionManager, SAF file tools (list/read/create), persisted URI grants, negative security tests | [docs/M3_REPORT.md](docs/M3_REPORT.md) |
 | M4 | ALLOW_PERSISTENT scoped grants, Trust Screen, MediaStore Downloads, Audit Log | [docs/M4_REPORT.md](docs/M4_REPORT.md) |
 | M5 | Per-directory scopes, trust presets (Conservative/Balanced/Advanced) with full preview, revoke-all | [docs/M5_REPORT.md](docs/M5_REPORT.md) |
 | M6 | Termux optional module: strict allowlist (uname/whoami/df/echo/ls), structured argv via RUN_COMMAND, wrapper I/O over SAF | [docs/M6_REPORT.md](docs/M6_REPORT.md) |
+| M7-lite | Multi-session chat (new/switch/rename/delete), share/export transcript, retry, onboarding, i18n EN/RU, UX pass | [docs/M7_REPORT.md](docs/M7_REPORT.md) |
+| Device actions | `open_url`, `list_apps`, `open_app`, `set_alarm` — each confirmed in a dialog, "Always" scoped to one site/app/alarm | [docs/DEVICE_ACTIONS.md](docs/DEVICE_ACTIONS.md) |
+
+## What v0.1.2 looks like
+
+| Chat | Empty state | Sessions | Trust |
+|------|-------------|----------|-------|
+| ![chat](docs/screenshots/36_chat_ru.png) | ![empty](docs/screenshots/35_chat_examples.png) | ![sessions](docs/screenshots/40_sessions_sheet.png) | ![trust](docs/screenshots/38_trust_ru.png) |
+
+| Settings (RU) | Audit log |
+|---------------|-----------|
+| ![settings](docs/screenshots/37_settings_ru.png) | ![audit](docs/screenshots/39_audit_ru.png) |
+
+| Permission: open link | Permission: launch app | Alarm created |
+|----------------------|----------------------|---------------|
+| ![url](docs/screenshots/42_open_url_permission.png) | ![app](docs/screenshots/43_open_app_permission.png) | ![alarm](docs/screenshots/44_alarm_set.png) |
 
 ## Architecture
 
@@ -48,7 +69,8 @@ allowlisted Termux integration → audit log.
         |                                          |
 [LLM API (BYOK)]                    [Tools in Kotlin:
                                      fs (SAF), MediaStore Downloads,
-                                     Termux (allowlist), device info]
+                                     Termux (allowlist), device info,
+                                     device actions (URL/app/alarm)]
 ```
 
 Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
@@ -60,16 +82,24 @@ Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
 - **ToolHost is the only execution path**: Rust requests, Kotlin resolves
   (`ChatStream.completeToolCall`) — the Permission Manager sits exactly there.
 - **Security invariants** (unit-tested): DENY always wins; Sensitive actions
-  can never be pre-granted; presets are explicit lists, never wildcards;
-  one tool's grant never leaks to another.
+  can never be pre-granted by a preset — only by an explicit user tap that is
+  scoped to one tool (and, for device actions, one target); presets are
+  explicit lists, never wildcards; one tool's grant never leaks to another.
+- **UI strings live in `ui/i18n/Strings.kt`**, not in `strings.xml`: a typed
+  `Strings` interface implemented by `En`/`Ru`, injected through
+  `CompositionLocal`. Adding a language is a compile error until every string
+  is provided — no silent untranslated fallbacks.
 
 ## Security model
 
 - API keys: Android Keystore (AES-256-GCM), never logged, never in chat
   history; redaction filters on all log/error paths.
 - Grants: ASK / DENY / ALLOW_SESSION / ALLOW_PERSISTENT per tool; Sensitive
-  risk always requires live confirmation; SAF trees and MediaStore
-  capabilities are scoped separately.
+  risk always requires live confirmation unless the user tapped "Always" for
+  that exact target (host / package / alarms); SAF trees and MediaStore
+  capabilities are scoped separately. Device actions use system Intents only:
+  http(s) via `ACTION_VIEW`, `getLaunchIntentForPackage`, and
+  `AlarmClock.ACTION_SET_ALARM` — no accessibility, no shell, no root.
 - Termux: exec-style argv (no shell interpretation of model output), fixed
   allowlist, wrapper script with zero model data, termux-side + app-side
   timeouts.
@@ -78,7 +108,7 @@ Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
 ## Repository structure
 
 ```
-app/                 Android app (Compose M3): chat, trust screen, audit log
+app/                 Android app (Compose M3): chat, trust screen, audit log, i18n
 core/model/          Tool, ToolResult, RiskLevel (shared contracts)
 tools/fs/            OPTIONAL: SAF file tools + MediaStore Downloads
 tools/termux/        OPTIONAL: allowlisted Termux integration
@@ -88,13 +118,16 @@ rust/
   agent-core/        ContextComposer (history budgeting)
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
-docs/                ARCHITECTURE, M1–M6 reports, TECH_DEBT, screenshots
+docs/                ARCHITECTURE, M1–M7 reports, TECH_DEBT, release notes, screenshots
+dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
 ```
 
 Optional modules are wired via `settings.gradle.kts`:
 `-Pagentdroid.fs=false -Pagentdroid.termux=false` excludes them from the APK
-(verified with apkanalyzer: 0 classes).
+(verified with apkanalyzer: 0 classes). Their providers are loaded by class
+name at runtime, so `app/proguard-rules.pro` must keep them — otherwise a
+release build ships without those tools (regression found and fixed in 0.1.2).
 
 ## Building
 
@@ -104,21 +137,37 @@ Rust stable with targets `aarch64-linux-android` + `x86_64-linux-android`,
 
 ```bash
 scripts/build-rust.sh     # rust tests + .so (arm64/x86_64) + Kotlin bindings
-./gradlew assembleDebug   # APK
+./gradlew assembleDebug   # debug APK
 adb install -r app/build/outputs/apk/debug/app-debug.apk
+
+./gradlew assembleRelease # release APK (R8, debug keystore — see TECH_DEBT #13)
+adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 49) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 66) and
 `cargo test --workspace` in `rust/` (23).
+
+## Releases
+
+| Version | Date | APK | Notes |
+|---------|------|-----|-------|
+| 0.1.2 | 2026-11-29 | `AgentDroid-0.1.2.apk` | [docs/RELEASE_0.1.2.md](docs/RELEASE_0.1.2.md) |
+| 0.1.0 | 2026-11-28 | `AgentDroid-0.1.0.apk` | first public build (M1–M6) |
+
+All 0.1.x builds are debug-signed with the Android debug keystore: fine for
+installing by hand, not acceptable for a store submission. Full history:
+[CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap (remaining)
 
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
+- [ ] Trust Screen: show and revoke individual per-target grants
 - [ ] M8: Accessibility module (screen-to-XML) with strictest controls
 - [ ] M9: Plugin SDK — stabilize internal Plugin API, docs, samples
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)
+- [ ] CI (GitHub Actions): Rust tests + Android build + unit tests
 
 ## License
 

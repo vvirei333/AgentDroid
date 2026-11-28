@@ -20,6 +20,11 @@ import app.agentdroid.core.storage.MessageEntity
 import app.agentdroid.core.storage.Redactor
 import app.agentdroid.core.storage.SessionEntity
 import app.agentdroid.core.tools.GetDeviceInfoTool
+import app.agentdroid.core.tools.ListAppsTool
+import app.agentdroid.core.tools.OpenAppTool
+import app.agentdroid.core.tools.OpenUrlTool
+import app.agentdroid.core.tools.SetAlarmTool
+import app.agentdroid.core.tools.ToolTargets
 import app.agentdroid.core.storage.AuditLog
 import app.agentdroid.core.tools.ToolRegistry
 import app.agentdroid.permission.Decision
@@ -57,6 +62,10 @@ data class ConfirmationUi(
     val reason: String,
     /** True when the user must pick a directory via the SAF picker. */
     val needsDirectory: Boolean,
+    /** Per-call target for scoped grants (app package / site host / "alarm"). */
+    val target: String? = null,
+    /** Human-readable target for the dialog (URL, "WhatsApp (com.whatsapp)", "07:45"). */
+    val detail: String? = null,
     val deferred: CompletableDeferred<Boolean>,
 )
 
@@ -200,7 +209,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * not exist and no file tools are registered — genuine modularity.
      */
     private fun loadTools(context: Context): List<Tool> {
-        val tools = mutableListOf<Tool>(GetDeviceInfoTool())
+        val tools = mutableListOf<Tool>(
+            GetDeviceInfoTool(),
+            OpenUrlTool(context),
+            OpenAppTool(context),
+            SetAlarmTool(context),
+            ListAppsTool(context),
+        )
         try {
             val providerClass = Class.forName("app.agentdroid.tools.fs.FsToolsProvider")
             // Kotlin object: methods live on the INSTANCE, not on the class.
@@ -261,7 +276,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             val tool = toolRegistry.get(toolName)
                 ?: return ToolResult("""{"error": "unknown tool '$toolName'"}""", isError = true)
 
-            val decision = permissions.evaluate(toolName, tool.riskLevel, hasPlatformGrant = platformGrantOk(toolName))
+            val target = ToolTargets.of(toolName, argumentsJson)
+            val decision = permissions.evaluate(
+                toolName,
+                tool.riskLevel,
+                hasPlatformGrant = platformGrantOk(toolName),
+                target = target,
+            )
             AppLog.i("ChatViewModel", "permission for $toolName: $decision")
             audit.append(
                 when (decision) {
@@ -281,7 +302,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 }
 
                 is Decision.NeedsUser -> {
-                    val approved = askUser(callId, toolName, decision.reason, toolRequiresTree(toolName) && permissions.grantedTree() == null)
+                    val approved = askUser(
+                        callId,
+                        toolName,
+                        decision.reason,
+                        toolRequiresTree(toolName) && permissions.grantedTree() == null,
+                        target = target,
+                        detail = ToolTargets.detail(toolName, argumentsJson),
+                    )
                     if (!approved) {
                         AppLog.i("ChatViewModel", "user denied: $toolName")
                         audit.append("DENIED", toolName, "user denied confirmation")
@@ -340,9 +368,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
      * Raises a confirmation dialog and suspends the tool call until the user
      * answers. NEVER reachable from model output — only the UI completes it.
      */
-    private suspend fun askUser(callId: String, toolName: String, reason: String, needsDirectory: Boolean): Boolean {
+    private suspend fun askUser(
+        callId: String,
+        toolName: String,
+        reason: String,
+        needsDirectory: Boolean,
+        target: String? = null,
+        detail: String? = null,
+    ): Boolean {
         val deferred = CompletableDeferred<Boolean>()
-        _confirmation.value = ConfirmationUi(callId, toolName, reason, needsDirectory, deferred)
+        _confirmation.value = ConfirmationUi(callId, toolName, reason, needsDirectory, target, detail, deferred)
         return deferred.await().also { _confirmation.value = null }
     }
 
@@ -350,11 +385,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun approveConfirmation(always: Boolean = false) {
         val conf = _confirmation.value ?: return
         if (always && !conf.needsDirectory) {
-            // "Always allow" binds to THIS tool only, never to other tools.
-            // Sensitive tools are excluded by evaluate() regardless.
-            permissions.setPolicy(conf.toolName, ToolPolicy(Grant.ALLOW_PERSISTENT))
-            AppLog.i("ChatViewModel", "persistent grant set for ${conf.toolName}")
-            audit.append("GRANT_SET", conf.toolName, "granted persistently by the user")
+            if (conf.target != null) {
+                // Device action: the grant is tied to THIS app / site only.
+                permissions.setTargetGrant(conf.toolName, conf.target, Grant.ALLOW_PERSISTENT)
+                AppLog.i("ChatViewModel", "persistent grant for ${conf.toolName}/${conf.target}")
+                audit.append("GRANT_SET", conf.toolName, "granted persistently for '${conf.target}'")
+            } else {
+                // "Always allow" binds to THIS tool only, never to other tools.
+                permissions.setPolicy(conf.toolName, ToolPolicy(Grant.ALLOW_PERSISTENT))
+                AppLog.i("ChatViewModel", "persistent grant set for ${conf.toolName}")
+                audit.append("GRANT_SET", conf.toolName, "granted persistently by the user")
+            }
         }
         conf.deferred.complete(true)
     }

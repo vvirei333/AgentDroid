@@ -106,10 +106,17 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             title = { Text(s.permissionRequired) },
             text = {
                 Text(
-                    if (conf.needsDirectory) {
-                        s.permissionDirBody(conf.toolName, conf.reason)
-                    } else {
-                        s.permissionRunBody(conf.toolName, conf.reason)
+                    when {
+                        conf.needsDirectory ->
+                            s.permissionDirBody(conf.toolName, s.confirmationReason(conf.reason))
+                        conf.detail != null && conf.toolName == "open_url" ->
+                            s.permissionOpenUrl(conf.detail)
+                        conf.detail != null && conf.toolName == "open_app" ->
+                            s.permissionOpenApp(conf.detail)
+                        conf.detail != null && conf.toolName == "set_alarm" ->
+                            s.permissionSetAlarm(conf.detail)
+                        else ->
+                            s.permissionRunBody(conf.toolName, s.confirmationReason(conf.reason))
                     }
                 )
             },

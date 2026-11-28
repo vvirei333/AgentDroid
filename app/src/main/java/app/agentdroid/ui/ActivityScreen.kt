@@ -135,9 +135,14 @@ private fun humanDetail(detail: String, s: app.agentdroid.ui.i18n.Strings): Stri
     detail.startsWith("Deny(") || detail == "policy DENY" || detail == "denied by policy" -> s.detailDenied
     detail.startsWith("NeedsUser(") -> s.detailWaiting
     detail == "confirmed by user" -> s.detailConfirmed
-    detail.contains("ALLOW_PERSISTENT set by user") -> s.detailGranted
+    detail.contains("ALLOW_PERSISTENT set by user") || detail == "granted persistently by the user" ->
+        s.detailGranted
+    detail.startsWith("granted persistently for '") ->
+        s.detailGrantedFor(detail.removePrefix("granted persistently for '").removeSuffix("'"))
     detail == "allowed by persistent grant" -> s.detailAllowedPersistent
     detail == "allowed by session grant" -> s.detailAllowedSession
     detail.startsWith("denied: ") -> s.detailDenied + ": " + detail.removePrefix("denied: ")
+    detail.contains("requires confirmation before execution") ||
+        detail.contains("always requires confirmation") -> s.confirmationReason(detail)
     else -> detail
 }

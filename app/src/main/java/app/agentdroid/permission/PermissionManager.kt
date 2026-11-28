@@ -69,6 +69,9 @@ class PermissionManager(context: Context) {
     /** In-memory session grants (lost on process death). */
     private val sessionGrants = mutableSetOf<String>()
 
+    /** In-memory session grants for specific targets (device actions). */
+    private val sessionTargetGrants = mutableSetOf<String>()
+
     /** Restores persisted SAF grants and policies. Call once at startup. */
     fun restore(context: Context) {
         prefs.getStringSet(KEY_TREES, emptySet())?.forEach { encoded ->
@@ -145,6 +148,7 @@ class PermissionManager(context: Context) {
     fun revokeAllTrust(knownTools: List<String>, capabilities: List<String>) {
         knownTools.forEach { setPolicy(it, ToolPolicy(Grant.ASK)) }
         sessionGrants.clear()
+        revokeTargetGrants()
         capabilities.forEach { setCapabilityEnabled(it, false) }
         revokeTrees()
     }
@@ -198,10 +202,23 @@ class PermissionManager(context: Context) {
     }
 
     /** The ONLY gate between the agent loop and tool execution. */
-    fun evaluate(toolName: String, riskLevel: RiskLevel, hasPlatformGrant: Boolean): Decision {
+    fun evaluate(
+        toolName: String,
+        riskLevel: RiskLevel,
+        hasPlatformGrant: Boolean,
+        target: String? = null,
+    ): Decision {
         // Hard DENY always wins, even for Sensitive actions.
         if (getPolicy(toolName).grant == Grant.DENY) {
             return Decision.Deny("tool '$toolName' is denied by the user")
+        }
+        // A user-made grant for THIS target only (e.g. "always allow WhatsApp").
+        if (target != null) {
+            when (targetGrant(toolName, target)) {
+                Grant.ALLOW_PERSISTENT -> return Decision.Allow(viaPersistentGrant = true)
+                Grant.ALLOW_SESSION -> return Decision.Allow(viaPersistentGrant = false)
+                else -> Unit
+            }
         }
         // Sensitive actions can never be pre-granted — live confirmation only.
         if (riskLevel == RiskLevel.Sensitive) {
@@ -218,11 +235,68 @@ class PermissionManager(context: Context) {
         }
     }
 
+    // -- Target-scoped grants (device actions: per app / per site) ---------
+
+    /**
+     * Device actions (open_url / open_app / set_alarm) are Sensitive, but the
+     * user may allow ONE target forever ("always allow WhatsApp"). The grant
+     * key is (tool, target), so granting one app never unlocks another and
+     * never unlocks anything outside that tool.
+     *
+     * Persistent target grants are an explicit user choice made in the
+     * confirmation dialog — the model cannot create one, and evaluate() only
+     * consults them when the caller supplies a target it parsed itself from
+     * validated arguments.
+     */
+    fun targetGrant(toolName: String, target: String): Grant? {
+        val key = targetKey(toolName, target)
+        if (sessionTargetGrants.contains(key)) return Grant.ALLOW_SESSION
+        val raw = prefs.getString(key, null) ?: return null
+        return runCatching { Grant.valueOf(raw) }.getOrNull()
+    }
+
+    fun setTargetGrant(toolName: String, target: String, grant: Grant) {
+        val key = targetKey(toolName, target)
+        when (grant) {
+            Grant.ALLOW_SESSION -> {
+                sessionTargetGrants.add(key)
+                prefs.edit().remove(key).apply()
+            }
+            Grant.ALLOW_PERSISTENT -> {
+                sessionTargetGrants.remove(key)
+                prefs.edit().putString(key, grant.name).apply()
+            }
+            else -> {
+                sessionTargetGrants.remove(key)
+                prefs.edit().remove(key).apply()
+            }
+        }
+    }
+
+    /** All persistent target grants as (tool, target) pairs. */
+    fun listTargetGrants(): List<Pair<String, String>> =
+        prefs.all.keys.filter { it.startsWith(KEY_TARGET_PREFIX) }.mapNotNull { key ->
+            val rest = key.removePrefix(KEY_TARGET_PREFIX)
+            val sep = rest.indexOf(KEY_TARGET_SEP)
+            if (sep <= 0) null else rest.substring(0, sep) to rest.substring(sep + 1)
+        }.sortedBy { it.first }
+
+    fun revokeTargetGrants() {
+        sessionTargetGrants.clear()
+        val keys = prefs.all.keys.filter { it.startsWith(KEY_TARGET_PREFIX) }
+        prefs.edit().apply { keys.forEach { remove(it) } }.apply()
+    }
+
+    private fun targetKey(toolName: String, target: String) =
+        KEY_TARGET_PREFIX + toolName + KEY_TARGET_SEP + target
+
     private fun policyKey(toolName: String) = "policy_$toolName"
     private fun capabilityKey(capability: String) = "capability_$capability"
 
     companion object {
         private const val KEY_TREES = "saf_trees"
+        private const val KEY_TARGET_PREFIX = "target_"
+        private const val KEY_TARGET_SEP = "\u0000"
 
         /**
          * Single shared instance: in-memory state (tree list, session grants)

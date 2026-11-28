@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-28. Прочитай это, потом docs/ARCHITECTURE.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-29 (релиз v0.1.2). Прочитай это, потом docs/ARCHITECTURE.md, docs/M7_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -11,7 +11,10 @@
 
 - Локальный репо: `F:\My Projects\AgentDroid` (Windows, Git Bash)
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
-- Релиз: **v0.1.0** опубликован (tag + APK в Releases), 13+ коммитов на main
+- Релиз: **v0.1.2** собран и проверен на устройстве (2026-11-29), APK —
+  `dist/AgentDroid-0.1.2.apk`, релиз-ноты — `docs/RELEASE_0.1.2.md`, история —
+  `CHANGELOG.md`. Тег `v0.1.0` уже есть; `v0.1.2` — по готовности пуша.
+- main: 19 коммитов; последний `c49eb9e` (i18n) + релизный коммит 0.1.2
 - Пользователь: русскоязычный, общается неформально ("бро"), хочет честные
   отчёты (что сделано/что нет), фикс архитектурных блокеров ДО воркараундов,
   отчёт по каждому milestone (implementation/tests/E2E evidence/limitations/debt)
@@ -26,8 +29,12 @@
 | M4 | ALLOW_PERSISTENT scoped, Trust Screen, MediaStore Downloads, Audit Log | ✅ E2E: persistent + revoke |
 | M5 | Per-directory scopes, trust presets с preview, revoke-all | ✅ E2E |
 | M6 | Termux optional module: allowlist (uname/whoami/df/echo/ls), structured argv | ✅ E2E: uname → "Linux" через агента |
-| M7-lite | Мульти-сессии, rename/delete, copy, export/share, retry, onboarding, labeled top bar | ✅ E2E |
+| M7-lite | Мульти-сессии, rename/delete, copy, export/share, retry, onboarding | ✅ E2E |
+| i18n | EN/RU переключатель языка, независимость от локали системы, полный перевод UI | ✅ E2E (оба языка) |
+| UX-проход | иконочный топбар, примеры в пустом чате, токены по тапу, слайдер температуры, чипы моделей, «Проверить подключение» | ✅ E2E |
+| Device actions | `open_url`, `list_apps`, `open_app`, `set_alarm` + точечные гранты (сайт/app/alarm), «Всегда» = только эта цель | ✅ E2E: будильник 7:45 создан, YouTube открыт с «Всегда» и во второй раз без диалога |
 | — | Релиз v0.1.0 (APK на GitHub Releases, R8, debug-signed) | ✅ |
+| — | Релиз v0.1.2: i18n + UX + фикс R8-обрезки инструментов | ✅ собран, проверен |
 | M7 | DeX/desktop UX (multi-panel, shortcuts) | ❌ НЕ НАЧАТ |
 | M8 | Accessibility module (screen-to-XML) | ❌ НЕ НАЧАТ |
 | M9 | Plugin SDK | ❌ НЕ НАЧАТ |
@@ -61,10 +68,32 @@ UI → ChatViewModel.send → FfiChatClient.send → Rust ChatRuntime.send_messa
 - `app/.../permission/PermissionManager.kt` — SINGLETON (`PermissionManager.get(context)`),
   ToolPolicy(grant, scopes), evaluate(). Sensitive никогда не пре-грантован;
   DENY проверяется ДО Sensitive-ветки.
+- `app/.../core/tools/DeviceActions.kt` — device actions на системных интентах
+  (ACTION_VIEW / getLaunchIntentForPackage / AlarmClock.ACTION_SET_ALARM).
+  `ToolTargets.kt` — target для точечного гранта СТРОГО из провалидированных
+  аргументов (`DeviceActionValidation`); `PermissionManager.evaluate(tool, risk,
+  hasGrant, target)` → грант `(tool, target)` проверяется до Sensitive-ветки,
+  `DENY` остаётся выше. Диалог показывает цель (URL / «YouTube (package)» / 07:45).
+  **Важно**: без `<queries>` в манифесте (MAIN/LAUNCHER, VIEW http/https,
+  SET_ALARM) resolveActivity на Android 11+ возвращает null — инструменты
+  «не находят» часы, браузер и приложения; плюс нужен
+  `com.android.alarm.permission.SET_ALARM`, иначе Google Clock кидает
+  SecurityException (оба бага пойманы на устройстве 2026-11-29).
 - `tools/fs`, `tools/termux` — optional модули, reflection loading
   (FsToolsProvider/TermuxToolsProvider), exclusion через `-Pagentdroid.fs=false` и т.п.
-  **Важно**: app/build.gradle.kts должен иметь conditional `implementation(project(...))`
+  **Важно 1**: app/build.gradle.kts должен иметь conditional `implementation(project(...))`
   (была ошибка: модуль собирается, но не в APK — проверяй apkanalyzer)
+  **Важно 2**: рефлексия по имени класса невидима R8 → без keep-правил
+  `-keep class app.agentdroid.tools.fs.** { *; }` (и `.termux.**`) релизный APK
+  теряет эти инструменты (баг 0.1.0, фикс в 0.1.2, `app/proguard-rules.pro`)
+- `app/.../ui/i18n/Strings.kt` — `interface Strings` + `object En` / `object Ru`,
+  `enum Lang`, `object AppLocale` (SharedPreferences `agentdroid_ui`/`ui_language`),
+  `LocalStrings` (`staticCompositionLocalOf`). Переводы НЕ в `strings.xml`
+  сознательно: язык не зависит от локали системы и переключение не пересоздаёт
+  Activity. Новый язык = новый объект + запись в `Lang`; компилятор заставит
+  заполнить все члены. Канонические английские фразы в аудите переводятся
+  маппингом в `ActivityScreen.humanDetail()` — добавляешь код решения, добавь
+  и маппинг
 
 ## 4. Security-инварианты (не нарушать)
 - Модель не имеет пути к разрешениям: evaluate() принимает только
@@ -106,14 +135,50 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 ./gradlew assembleDebug -Pagentdroid.fs=false   # проверка модульности
 ```
 
-Тесты: Kotlin 53/53 (app 30, fs 9, termux 14 включая Robolectric), Rust 23/23.
+Тесты: Kotlin 66/66 (app 47, fs 4, termux 15 включая Robolectric), Rust 23/23.
+
+## 6a. Как собрать релиз 0.1.x (проверенный порядок)
+
+```bash
+# 1) версия: app/build.gradle.kts -> versionCode (монотонно +1), versionName
+# 2) тесты
+./gradlew testDebugUnitTest
+cd rust && cargo test --workspace && cd ..
+# 3) релизная сборка (R8 + shrinkResources)
+./gradlew assembleRelease
+# 4) выкладка артефакта и хеша
+mkdir -p dist
+cp app/build/outputs/apk/release/app-release.apk dist/AgentDroid-<ver>.apk
+sha256sum dist/AgentDroid-<ver>.apk   # Windows: Get-FileHash -Algorithm SHA256
+# 5) ПРОВЕРКА ИМЕННО РЕЛИЗНОГО APK НА УСТРОЙСТВЕ (обязательно!)
+adb install -r dist/AgentDroid-<ver>.apk
+adb shell am start -n app.agentdroid/.MainActivity
+#    -> Настройки/Автономный режим: список инструментов должен содержать все 11
+#       (get_device_info, list_apps, open_url, open_app, set_alarm, fs_list,
+#        fs_read, fs_create, downloads_create, termux_status, termux_run).
+#       Если только get_device_info — R8 опять
+#       вырезал провайдеры, проверь keep-правила.
+# 6) доки: CHANGELOG.md, docs/RELEASE_<ver>.md, README (таблица релизов),
+#    HANDOFF (раздел 1 и таблица статуса), docs/TECH_DEBT.md при новых долгах
+# 7) git commit + tag v<ver>; push и gh release create — только по команде юзера
+```
+
+Подпись — debug keystore (`signingConfig = debug`). Для магазина нужен
+настоящий release key, см. TECH_DEBT #28.
 
 ## 7. Тестирование на устройстве (E2E через adb)
-- Скриншоты: `adb exec-out screencap -p > file.png` (проверяй КОНТЕНТ скриншота
-  перед следующим тапом — координаты сдвигаются с клавиатурой/скроллом!)
+- Скриншоты: `adb shell screencap -p /sdcard/x.png` + `adb pull` — PowerShell
+  ломает бинарный поток при `exec-out ... > file.png` (получаются битые PNG)
+  (проверяй КОНТЕНТ скриншота перед следующим тапом — координаты сдвигаются
+  с клавиатурой/скроллом и при появлении ошибки под полем!)
 - Экран 720x1650; keyboard поднимает поле ввода к y≈838 (send там)
 - `input text`: пробел = `%s`; `>`, `|`, `"` НЕ печатаются через input text
   (обход: писать файл через `adb shell "echo ... > /sdcard/..."` затем в termux `cp`)
+- Очистка/замена текста в поле: тап по полю → `input keycombination 113 29`
+  (Ctrl+A) → `input keyevent 67` (DEL) → печатать новое. `keyevent 111` (ESC)
+  клавиатуру НЕ закрывает, `keyevent 4` (BACK) — закрывает. Длинные значения
+  (ключи) в однострочном поле показываются прокрученными к курсору: чтобы
+  проверить начало, `keyevent 122` (MOVE_HOME)
 - `run-as` заблокирован SELinux на этой прошивке; AppLog дублируется в logcat (tag `AgentDroid.*`)
 - Спящий экран: `input keyevent 224` + `82`
 - Тесты ToolHost (сессии, диалоги) — через UI тапы; Termux должен быть запущен для RUN_COMMAND
@@ -134,15 +199,19 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 12. adb `input text` не печатает `>|"`; клавиатура сдвигает координаты
 13. MediaStore: IS_PENDING=1 → файл невидим; пустой контент без openOutputStream → row исчезает
 14. Устройство может быть занято юзером — проверяй скриншот перед тапами
+15. R8 вырезает классы, загружаемые по имени (`Class.forName`) — без keep-правил
+    релиз тихо теряет функциональность, а debug-сборка этого не показывает
+16. PowerShell + `adb exec-out ... > file.png` = битый PNG → screencap в файл + pull
 
 ## 9. Техдолг (полный список: docs/TECH_DEBT.md)
 - Токен-бюджетинг контекста (сейчас по числу сообщений)
-- Debug-signed release APK (для релиза в Play нужен release key)
+- Debug-signed release APK (для релиза в Play нужен release key) — TECH_DEBT #28
+- Релизную сборку проверять на устройстве (R8-регрессии) — TECH_DEBT #29
 - fallbackToDestructiveMigration в Room
 - CompatProfile авто-детекция (сейчас LENIENT → OpenAI без usage)
 - panic=abort: нужен catch_unwind на границе задач
 - Термux: больше ops, termux-side timeout
-- CI (GitHub Actions)
+- CI (GitHub Actions): Rust-тесты + сборка + смоук релизного APK
 
 ## 10. Стиль работы с юзером
 - Каждый milestone: план → реализация → тесты → E2E на устройстве со скриншотами

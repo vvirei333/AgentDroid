@@ -4,10 +4,39 @@
     <!-- Required for talking to the user's chosen AI provider endpoint. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
-    <!-- Package visibility (Android 11+): detect Termux for the optional module. -->
+    <!--
+      Package visibility (Android 11+). Without these every query below returns
+      an empty list and the device-action tools look broken:
+        - Termux for the optional module;
+        - launcher activities (list_apps / open_app);
+        - browsers for http/https links (open_url);
+        - the clock app that handles SET_ALARM (set_alarm).
+    -->
     <queries>
         <package android:name="com.termux" />
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="https" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="http" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
     </queries>
+
+    <!--
+      Normal permission used by the stock/AOSP clock app when it receives
+      AlarmClock.ACTION_SET_ALARM. Without it Google Clock rejects the intent
+      with a SecurityException ("requires com.android.alarm.permission.SET_ALARM").
+    -->
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
 
     <!-- Required to invoke Termux's RunCommandService (optional module tools/termux). -->
     <uses-permission android:name="com.termux.permission.RUN_COMMAND" />

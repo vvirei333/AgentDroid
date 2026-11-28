@@ -68,6 +68,13 @@ interface Strings {
     val permissionRequired: String
     fun permissionDirBody(tool: String, reason: String): String
     fun permissionRunBody(tool: String, reason: String): String
+
+    /** Localizes canonical decision reasons coming from PermissionManager. */
+    fun confirmationReason(raw: String): String
+
+    fun permissionOpenUrl(url: String): String
+    fun permissionOpenApp(app: String): String
+    fun permissionSetAlarm(time: String): String
     val grant: String
     val deny: String
     val allow: String
@@ -143,6 +150,7 @@ interface Strings {
     val detailDenied: String
     val detailWaiting: String
     val detailGranted: String
+    fun detailGrantedFor(target: String): String
     val detailConfirmed: String
     val detailAllowedPersistent: String
     val detailAllowedSession: String
@@ -191,6 +199,17 @@ object En : Strings {
             "only one the agent can touch. You can revoke it in Settings later.\n\n$reason"
     override fun permissionRunBody(tool: String, reason: String) =
         "The agent wants to run '$tool'.\n\n$reason"
+    override fun confirmationReason(raw: String): String = raw
+
+    override fun permissionOpenUrl(url: String) =
+        "The agent wants to open this link in your browser:\n\n$url\n\n" +
+            "Allow once, or Always to let the agent open this site without asking again."
+    override fun permissionOpenApp(app: String) =
+        "The agent wants to launch this app:\n\n$app\n\n" +
+            "Allow once, or Always to let the agent open this app without asking again."
+    override fun permissionSetAlarm(time: String) =
+        "The agent wants to set an alarm for $time.\n\n" +
+            "Allow once, or Always to let the agent set alarms without asking again."
     override val grant = "Grant"
     override val deny = "Deny"
     override val allow = "Allow"
@@ -274,6 +293,7 @@ object En : Strings {
     override val detailDenied = "denied by policy"
     override val detailWaiting = "waiting for the user"
     override val detailGranted = "granted persistently by the user"
+    override fun detailGrantedFor(target: String) = "permanent grant for '$target'"
     override val detailConfirmed = "confirmed by the user"
     override val detailAllowedPersistent = "allowed by persistent grant"
     override val detailAllowedSession = "allowed by session grant"
@@ -322,6 +342,25 @@ object Ru : Strings {
             "будет доступна агенту. Отозвать можно позже в Настройках.\n\n$reason"
     override fun permissionRunBody(tool: String, reason: String) =
         "Агент хочет запустить '$tool'.\n\n$reason"
+    override fun confirmationReason(raw: String): String {
+        Regex("tool '([^']+)' requires confirmation before execution").find(raw)?.let {
+            return "инструмент '${it.groupValues[1]}' требует подтверждения перед запуском"
+        }
+        Regex("sensitive action '([^']+)' always requires confirmation").find(raw)?.let {
+            return "чувствительное действие '${it.groupValues[1]}' всегда требует подтверждения"
+        }
+        return raw
+    }
+
+    override fun permissionOpenUrl(url: String) =
+        "Агент хочет открыть эту ссылку в браузере:\n\n$url\n\n" +
+            "«Разрешить» — один раз. «Всегда» — открывать этот сайт без вопросов."
+    override fun permissionOpenApp(app: String) =
+        "Агент хочет запустить это приложение:\n\n$app\n\n" +
+            "«Разрешить» — один раз. «Всегда» — запускать это приложение без вопросов."
+    override fun permissionSetAlarm(time: String) =
+        "Агент хочет поставить будильник на $time.\n\n" +
+            "«Разрешить» — один раз. «Всегда» — ставить будильники без вопросов."
     override val grant = "Разрешить"
     override val deny = "Запретить"
     override val allow = "Разрешить"
@@ -411,6 +450,7 @@ object Ru : Strings {
     override val detailDenied = "запрещено политикой"
     override val detailWaiting = "ждёт ответа пользователя"
     override val detailGranted = "право выдано пользователем (постоянно)"
+    override fun detailGrantedFor(target: String) = "постоянное право для '$target'"
     override val detailConfirmed = "подтверждено пользователем"
     override val detailAllowedPersistent = "разрешено постоянным правом"
     override val detailAllowedSession = "разрешено правом на сессию"
