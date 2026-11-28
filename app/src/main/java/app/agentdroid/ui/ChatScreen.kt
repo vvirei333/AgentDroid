@@ -1,3 +1,4 @@
+@file:OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 package app.agentdroid.ui
 
 import android.net.Uri
@@ -67,7 +68,7 @@ import java.util.Date
 import java.util.Locale
 import androidx.lifecycle.viewmodel.compose.viewModel
 
-@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewModel()) {
     val state by viewModel.uiState.collectAsState()
@@ -228,7 +229,8 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             .imePadding()
             .padding(horizontal = 8.dp)
     ) {
-        // Top bar: sessions switcher + new chat (M7-lite).
+        // Top bar: sessions switcher + new chat (M7-lite). Labeled buttons —
+        // icon-only actions proved hard to discover.
         Row(
             modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -238,26 +240,32 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            IconButton(onClick = { showSessions = true }) {
-                Icon(Icons.AutoMirrored.Filled.List, contentDescription = "Sessions")
-            }
-            IconButton(onClick = {
-                val text = viewModel.exportCurrentChat()
-                if (!text.isNullOrBlank()) {
-                    val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(android.content.Intent.EXTRA_TEXT, text)
+            LabeledAction(
+                icon = { Icon(Icons.AutoMirrored.Filled.List, null) },
+                label = "Sessions",
+                onClick = { showSessions = true },
+            )
+            LabeledAction(
+                icon = { Icon(Icons.Default.Share, null) },
+                label = "Share",
+                onClick = {
+                    val text = viewModel.exportCurrentChat()
+                    if (!text.isNullOrBlank()) {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, text)
+                        }
+                        shareContext.startActivity(
+                            android.content.Intent.createChooser(send, "Share chat")
+                        )
                     }
-                    shareContext.startActivity(
-                        android.content.Intent.createChooser(send, "Share chat")
-                    )
-                }
-            }) {
-                Icon(Icons.Default.Share, contentDescription = "Export chat")
-            }
-            IconButton(onClick = { viewModel.newSession() }) {
-                Icon(Icons.Filled.Add, contentDescription = "New chat")
-            }
+                },
+            )
+            LabeledAction(
+                icon = { Icon(Icons.Filled.Add, null) },
+                label = "New",
+                onClick = { viewModel.newSession() },
+            )
         }
         state.status?.let { status ->
             Text(
@@ -342,8 +350,25 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
         }
     }
 }
+@Composable
+private fun LabeledAction(
+    icon: @Composable () -> Unit,
+    label: String,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        icon()
+        Text(label, style = MaterialTheme.typography.labelMedium)
+    }
+}
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
 private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = false) {
     val isUser = message.role == "user"
