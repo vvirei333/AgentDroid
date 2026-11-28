@@ -1,0 +1,18 @@
+# Android / Kotlin
+*.iml
+.gradle/
+local.properties
+.idea/
+build/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Misc
+.DS_Store
+*.log
+*.apk
+*.aab
+keystore.properties
+*.jks
+*.keystore
