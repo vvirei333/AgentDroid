@@ -101,15 +101,14 @@ class TermuxRunTool(private val appContext: Context) : TermuxTool() {
             return@withContext ToolResult("""{"error": "Termux is not installed"}""", isError = true)
         }
 
-        // 2) Deploy the fixed wrapper (no model data inside).
-        val wrapperOk = access.writeTextFile(tree, TermuxOps.WRAPPER_FILE_NAME, TermuxOps.WRAPPER_SCRIPT)
-        if (!wrapperOk) {
-            return@withContext ToolResult("""{"error": "could not deploy the wrapper script to the granted directory"}""", isError = true)
-        }
+        // 2) Deploy the fixed wrapper (no model data inside). Use the ACTUAL
+        //    display name — providers may append extensions/deduplicate.
+        val wrapperActualName = access.writeTextFile(tree, TermuxOps.WRAPPER_FILE_NAME, TermuxOps.WRAPPER_SCRIPT)
+            ?: return@withContext ToolResult("""{"error": "could not deploy the wrapper script to the granted directory"}""", isError = true)
 
         // 3) Build RUN_COMMAND intent: executable = termux sh, arguments =
         //    [wrapper, binary, args...] — an argv array, NOT a shell string.
-        val wrapperPath = termuxSidePath(tree, TermuxOps.WRAPPER_FILE_NAME)
+        val wrapperPath = termuxSidePath(tree, wrapperActualName)
             ?: return@withContext ToolResult("""{"error": "cannot resolve wrapper path for Termux"}""", isError = true)
         val intent = Intent(TermuxOps.RUN_COMMAND_ACTION).apply {
             setPackage(TermuxOps.TERMUX_PACKAGE)
@@ -117,10 +116,20 @@ class TermuxRunTool(private val appContext: Context) : TermuxTool() {
             putExtra(TermuxOps.EXTRA_ARGUMENTS, arrayOf(wrapperPath, *argv.toTypedArray()))
             putExtra(TermuxOps.EXTRA_BACKGROUND, true)
         }
-        runCatching { appContext.sendBroadcast(intent) }
-            .onFailure {
-                return@withContext ToolResult("""{"error": ${jsonStr("failed to send RUN_COMMAND: ${it.message}")}}""", isError = true)
-            }
+        // RUN_COMMAND is a Service in Termux (com.termux.app.RunCommandService),
+        // NOT a broadcast receiver — broadcasts never reach it. The component
+        // is set by name (the class lives in the Termux app, not here).
+        val serviceIntent = Intent(intent).setClassName(
+            TermuxOps.TERMUX_PACKAGE, "com.termux.app.RunCommandService",
+        )
+        runCatching {
+            appContext.startForegroundService(serviceIntent)
+        }.onFailure {
+            return@withContext ToolResult(
+                """{"error": ${jsonStr("failed to start Termux RUN_COMMAND service: ${it.message}")}}""",
+                isError = true,
+            )
+        }
 
         // 4) Poll for the exit-code file (timeout bounded app-side too).
         val result = withTimeoutOrNull<Triple<String, String, String>?>(POLL_TIMEOUT_MS) {

@@ -9,6 +9,9 @@
         <package android:name="com.termux" />
     </queries>
 
+    <!-- Required to invoke Termux's RunCommandService (optional module tools/termux). -->
+    <uses-permission android:name="com.termux.permission.RUN_COMMAND" />
+
     <application
         android:label="AgentDroid"
         android:icon="@mipmap/ic_launcher"

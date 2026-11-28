@@ -81,27 +81,25 @@ class FsAccess(private val context: Context) {
         }
     }.getOrNull()
 
-    /** Creates or overwrites a text file in the granted tree (internal helper). */
-    suspend fun writeTextFile(treeUri: Uri, fileName: String, content: String): Boolean = runCatching {
+    /**
+     * Creates or overwrites a text file in the granted tree (internal helper).
+     * Returns the ACTUAL display name — providers may append extensions
+     * (e.g. ".txt") or deduplicate names; callers must use it, not [fileName].
+     */
+    suspend fun writeTextFile(treeUri: Uri, fileName: String, content: String): String? = runCatching {
         val existing: Uri? = findChild(treeUri, fileName)
-        val docUri: Uri? = existing ?: run {
+        val docUri: Uri = existing ?: run {
             val dirDocId = DocumentsContract.getTreeDocumentId(treeUri)
             val target = DocumentsContract.buildDocumentUriUsingTree(treeUri, dirDocId)
             DocumentsContract.createDocument(context.contentResolver, target, "text/plain", fileName)
-        }
-        if (docUri == null) {
-            return@runCatching false
-        }
-        val stream = context.contentResolver.openOutputStream(docUri, "wt")
-        if (stream == null) {
-            return@runCatching false
-        }
+        } ?: return@runCatching null
+        val stream = context.contentResolver.openOutputStream(docUri, "wt") ?: return@runCatching null
         stream.use {
             it.write(content.toByteArray(Charsets.UTF_8))
             it.flush()
         }
-        true
-    }.getOrDefault(false)
+        queryName(docUri)
+    }.getOrNull()
 
     /**
      * Creates an empty (or content-bearing) text file in the granted tree.

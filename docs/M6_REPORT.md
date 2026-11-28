@@ -20,17 +20,21 @@
 | Кейс | Статус |
 |---|---|
 | Termux absent | ✅ E2E: скрин 28, честный ответ модели |
-| Termux installed but not connected | ✅ Unit: capability-off / tree-missing пути; live-проверка после установки Termux |
-| Successful allowlisted op | ⏳ Требует установленный Termux на устройстве (механика RUN_COMMAND+wrapper покрыта юнит-тестами argv/валидации) |
-| User denial | ✅ Unit-инвариант + тот же диалоговый путь, что проверен в M4 (скрин 16) |
-| Persistent grant + revocation | ✅ Механизм M4 покрывает termux_run автоматически (тот же evaluate) |
-| Timeout and cancellation | ✅ App-side bounded polling + структурированная ошибка с подсказкой про allow-external-apps |
-| stdout/stderr handling | ✅ Структура {op, exit_code, stdout, stderr}, cap 8000 chars |
-| Module excluded from APK | ✅ 0 классов в APK без модуля |
+| Termux installed but not connected | ✅ Unit + E2E: capability-off / tree-missing / no-result-timeout с инструкцией |
+| Successful allowlisted op | ✅ **E2E: «Run uname in Termux» → structured argv → wrapper → exit_code 0, stdout "Linux" → модель: «The output of the `uname` command is: Linux»** (скрин 31) |
+| User denial | ✅ Unit-инвариант + диалоговый путь M4 (скрин 16) |
+| Persistent grant + revocation | ✅ Механизм M4 покрывает termux_run автоматически |
+| Timeout and cancellation | ✅ Bounded polling 70s + структурированная ошибка (проверено живьём до фикс-цепочки) |
+| stdout/stderr handling | ✅ {op, exit_code, stdout, stderr}, cap 8000 chars; файлы подтверждены adb-чтением |
+| Module excluded from APK | ✅ 0 классов без модуля / 183 с ним |
 | Audit Log correctness | ✅ Единый путь ToolHost → audit |
 
-## Архитектурный блокер, зафиксированный до воркараунда
-RUN_COMMAND не возвращает stdout в интент. Канал обмена: wrapper в granted SAF-каталоге (у Termux MANAGE_EXTERNAL_STORAGE → доступ; у нас — SAF tree). Termux должен иметь `allow-external-apps=true` в `~/.termux/termux.properties` — проверить извне нельзя, отсутствие результата за timeout интерпретируется как «не подключён» с инструкцией пользователю.
+## Архитектурные блокеры, найденные при live-интеграции (все закрыты фиксами)
+1. **RUN_COMMAND — это Service**, не broadcast: `sendBroadcast` никогда не доходит. Фикс: `startForegroundService` + `setClassName("com.termux", "com.termux.app.RunCommandService")`.
+2. **Кастомное permission `com.termux.permission.RUN_COMMAND` (protectionLevel=dangerous)** — нужен `<uses-permission>` в манифесте + grant (выдан через `pm grant`).
+3. **SAF-провайдер переименовывает файлы** (добавляет .txt, дедуплицирует «(1)») — wrapper-путь не совпадал. Фикс: `writeTextFile` возвращает фактическое display name, путь для Termux строится из него.
+4. **Вывод wrapper-а**: Termux без WRITE-гранта на /sdcard — требуется storage-доступ (`termux-setup-storage`) / MANAGE_EXTERNAL_STORAGE (`appops`).
+5. Termux читает `allow-external-apps` при старте процесса — после записи properties нужен рестарт Termux.
 
 ## Тесты
 Kotlin **49/49** (+15 termux: allowlist 10, негативные 5). Rust 23/23.
