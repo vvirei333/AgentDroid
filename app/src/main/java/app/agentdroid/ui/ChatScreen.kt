@@ -41,6 +41,8 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -67,6 +69,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.lifecycle.viewmodel.compose.viewModel
+import app.agentdroid.ui.i18n.LocalStrings
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -74,6 +77,8 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
     val state by viewModel.uiState.collectAsState()
     val confirmation by viewModel.confirmation.collectAsState()
     val sessions by viewModel.sessions.collectAsState()
+    val currentSession by viewModel.currentSessionId.collectAsState()
+    val s = LocalStrings.current
     var showSessions by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
     var deleteTarget by remember { mutableStateOf<Pair<Long, String>?>(null) }
@@ -98,30 +103,27 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
     confirmation?.let { conf ->
         AlertDialog(
             onDismissRequest = { viewModel.denyConfirmation() },
-            title = { Text("Permission required") },
+            title = { Text(s.permissionRequired) },
             text = {
                 Text(
                     if (conf.needsDirectory) {
-                        "The agent wants to use '${conf.toolName}' but needs access to a " +
-                            "directory. Grant opens the system folder picker (Storage " +
-                            "Access Framework); the picked directory is the only one the " +
-                            "agent can touch. You can revoke it in Settings later.\n\n" + conf.reason
+                        s.permissionDirBody(conf.toolName, conf.reason)
                     } else {
-                        "The agent wants to run '${conf.toolName}'.\n\n${conf.reason}"
+                        s.permissionRunBody(conf.toolName, conf.reason)
                     }
                 )
             },
             confirmButton = {
                 Row {
                     if (conf.needsDirectory) {
-                        TextButton(onClick = { dirPicker.launch(null) }) { Text("Grant") }
+                        TextButton(onClick = { dirPicker.launch(null) }) { Text(s.grant) }
                     } else {
-                        TextButton(onClick = { viewModel.denyConfirmation() }) { Text("Deny") }
-                        TextButton(onClick = { viewModel.approveConfirmation() }) { Text("Allow") }
+                        TextButton(onClick = { viewModel.denyConfirmation() }) { Text(s.deny) }
+                        TextButton(onClick = { viewModel.approveConfirmation() }) { Text(s.allow) }
                         // Persistent grant binds to THIS tool only; scope is
                         // still limited by the tool's own restrictions.
                         TextButton(onClick = { viewModel.approveConfirmation(always = true) }) {
-                            Text("Always")
+                            Text(s.always)
                         }
                     }
                 }
@@ -133,19 +135,44 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
     if (showSessions) {
         ModalBottomSheet(onDismissRequest = { showSessions = false }) {
             Text(
-                "Sessions",
+                s.sessions,
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
             LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
-                if (sessions.isEmpty()) {
-                    item { Text("No sessions yet.", modifier = Modifier.padding(16.dp)) }
-                }
-                items(sessions, key = { it.id }) { session ->
+                item {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 2.dp),
+                            .clickable {
+                                viewModel.newSession()
+                                showSessions = false
+                            }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Text(
+                            s.newChat,
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.padding(start = 12.dp),
+                        )
+                    }
+                }
+                if (sessions.isEmpty()) {
+                    item { Text(s.sessionsEmpty, modifier = Modifier.padding(16.dp)) }
+                }
+                items(sessions, key = { it.id }) { session ->
+                    val isActive = session.id == currentSession
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                            .clip(MaterialTheme.shapes.small)
+                            .background(
+                                if (isActive) MaterialTheme.colorScheme.surfaceVariant
+                                else androidx.compose.ui.graphics.Color.Transparent
+                            ),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(
@@ -157,7 +184,20 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                                 }
                                 .padding(8.dp),
                         ) {
-                            Text(session.title, style = MaterialTheme.typography.bodyMedium)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    session.title,
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    fontWeight = if (isActive) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
+                                )
+                                if (isActive) {
+                                    Text(
+                                        "  " + s.current,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                    )
+                                }
+                            }
                             Text(
                                 SimpleDateFormat("dd.MM HH:mm", Locale.US)
                                     .format(Date(session.updatedAt)),
@@ -168,10 +208,10 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                         IconButton(onClick = {
                             renameTarget = session.id to session.title
                         }) {
-                            Icon(Icons.Filled.Edit, contentDescription = "Rename session")
+                            Icon(Icons.Filled.Edit, contentDescription = s.rename)
                         }
                         IconButton(onClick = { deleteTarget = session.id to session.title }) {
-                            Icon(Icons.Filled.Delete, contentDescription = "Delete session")
+                            Icon(Icons.Filled.Delete, contentDescription = s.delete)
                         }
                     }
                 }
@@ -183,7 +223,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
         var newTitle by remember(title) { mutableStateOf(title) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename session") },
+            title = { Text(s.rename) },
             text = {
                 OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, singleLine = true)
             },
@@ -191,10 +231,10 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 TextButton(onClick = {
                     viewModel.renameSession(id, newTitle)
                     renameTarget = null
-                }) { Text("Save") }
+                }) { Text(s.save) }
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { renameTarget = null }) { Text(s.cancel) }
             },
         )
     }
@@ -202,16 +242,16 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
     deleteTarget?.let { (id, title) ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Delete session?") },
-            text = { Text("\"$title\" and all of its messages will be removed permanently.") },
+            title = { Text(s.deleteTitle) },
+            text = { Text(s.deleteBody(title)) },
             confirmButton = {
                 TextButton(onClick = {
                     viewModel.deleteSession(id)
                     deleteTarget = null
-                }) { Text("Delete") }
+                }) { Text(s.delete) }
             },
             dismissButton = {
-                TextButton(onClick = { deleteTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { deleteTarget = null }) { Text(s.cancel) }
             },
         )
     }
@@ -240,14 +280,14 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.weight(1f),
             )
-            LabeledAction(
-                icon = { Icon(Icons.AutoMirrored.Filled.List, null) },
-                label = "Sessions",
-                onClick = { showSessions = true },
-            )
-            LabeledAction(
-                icon = { Icon(Icons.Default.Share, null) },
-                label = "Share",
+            IconButton(onClick = { showSessions = true }) {
+                Icon(
+                    Icons.AutoMirrored.Filled.List,
+                    contentDescription = s.sessions,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(
                 onClick = {
                     val text = viewModel.exportCurrentChat()
                     if (!text.isNullOrBlank()) {
@@ -256,16 +296,24 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                             putExtra(android.content.Intent.EXTRA_TEXT, text)
                         }
                         shareContext.startActivity(
-                            android.content.Intent.createChooser(send, "Share chat")
+                            android.content.Intent.createChooser(send, s.shareChat)
                         )
                     }
                 },
-            )
-            LabeledAction(
-                icon = { Icon(Icons.Filled.Add, null) },
-                label = "New",
-                onClick = { viewModel.newSession() },
-            )
+            ) {
+                Icon(
+                    Icons.Default.Share,
+                    contentDescription = s.shareChat,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            IconButton(onClick = { viewModel.newSession() }) {
+                Icon(
+                    Icons.Filled.Add,
+                    contentDescription = s.newChat,
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
         }
         state.status?.let { status ->
             Text(
@@ -283,22 +331,42 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 .fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            if (!state.isConfigured && state.messages.isEmpty()) {
+            if (state.messages.isEmpty()) {
                 item {
-                    Column(modifier = Modifier.padding(top = 48.dp)) {
+                    Column(modifier = Modifier.padding(top = 40.dp, start = 8.dp, end = 8.dp)) {
+                        Text(s.welcomeTitle, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            "Welcome to AgentDroid",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        Text(
-                            "Connect any OpenAI-compatible provider (base URL, model, " +
-                                "API key) to start chatting, then grant the agent " +
-                                "capabilities in Settings → Autonomous Mode at your own pace.",
+                            s.welcomeBody,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
                         )
-                        Button(onClick = onOpenSettings) { Text("Open Settings") }
+                        if (!state.isConfigured) {
+                            Button(onClick = onOpenSettings) { Text(s.openSettings) }
+                        } else {
+                            Text(
+                                s.tryAsking,
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            listOf(s.example1, s.example2, s.example3).forEach { example ->
+                                Card(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(top = 6.dp)
+                                        .clickable { input = example },
+                                    colors = CardDefaults.cardColors(
+                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                    ),
+                                ) {
+                                    Text(
+                                        example,
+                                        style = MaterialTheme.typography.bodyMedium,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -313,7 +381,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                     TextButton(
                         onClick = { viewModel.retryLast() },
                         modifier = Modifier.padding(start = 16.dp),
-                    ) { Text("↻ Retry") }
+                    ) { Text("↻ " + s.retry) }
                 }
             }
         }
@@ -328,44 +396,33 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 value = input,
                 onValueChange = { input = it },
                 modifier = Modifier.weight(1f),
-                placeholder = { Text(if (state.isConfigured) "Message" else "Configure provider first") },
+                placeholder = { Text(if (state.isConfigured) s.message else s.configureFirst) },
                 enabled = state.isConfigured && !state.streaming,
                 maxLines = 5,
             )
             if (state.streaming) {
                 IconButton(onClick = { viewModel.stop() }) {
-                    Icon(Icons.Filled.Stop, contentDescription = "Stop generation")
+                    Icon(Icons.Filled.Stop, contentDescription = s.stop)
                 }
             } else {
-                IconButton(
+                val canSend = state.isConfigured && input.isNotBlank()
+                FilledIconButton(
                     onClick = {
                         viewModel.send(input)
                         input = ""
                     },
-                    enabled = state.isConfigured && input.isNotBlank(),
+                    enabled = canSend,
+                    colors = IconButtonDefaults.filledIconButtonColors(
+                        containerColor = MaterialTheme.colorScheme.primary,
+                        contentColor = MaterialTheme.colorScheme.onPrimary,
+                        disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
+                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+                    ),
                 ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = "Send")
+                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = s.send)
                 }
             }
         }
-    }
-}
-@Composable
-private fun LabeledAction(
-    icon: @Composable () -> Unit,
-    label: String,
-    onClick: () -> Unit,
-) {
-    Row(
-        modifier = Modifier
-            .clip(MaterialTheme.shapes.small)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 6.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        icon()
-        Text(label, style = MaterialTheme.typography.labelMedium)
     }
 }
 
@@ -374,7 +431,10 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
     val isUser = message.role == "user"
     val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     val view = androidx.compose.ui.platform.LocalView.current
+    val s = LocalStrings.current
     var copied by remember { mutableStateOf(false) }
+    // Token counts are diagnostic noise: hidden until the bubble is tapped.
+    var showTokens by remember { mutableStateOf(false) }
     Box(
         modifier = Modifier.fillMaxWidth(),
         contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart,
@@ -387,7 +447,7 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
             modifier = Modifier
                 .widthIn(max = 340.dp)
                 .combinedClickable(
-                    onClick = {},
+                    onClick = { showTokens = !showTokens },
                     onLongClick = {
                         if (message.text.isNotEmpty()) {
                             clipboard.setText(AnnotatedString(message.text))
@@ -405,14 +465,14 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
                 }
                 if (copied) {
                     Text(
-                        "Copied",
+                        s.copied,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.primary,
                     )
-                } else {
+                } else if (showTokens) {
                     message.totalTokens?.let {
                         Text(
-                            "$it tokens",
+                            s.tokens(it),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

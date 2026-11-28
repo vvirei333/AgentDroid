@@ -15,6 +15,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavDestination.Companion.hierarchy
@@ -25,15 +26,22 @@ import androidx.navigation.compose.rememberNavController
 import app.agentdroid.ui.ActivityScreen
 import app.agentdroid.ui.ChatScreen
 import app.agentdroid.ui.SettingsScreen
+import app.agentdroid.ui.i18n.AppLocale
+import app.agentdroid.ui.i18n.LocalStrings
 import app.agentdroid.ui.theme.AgentDroidTheme
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
+        AppLocale.init(applicationContext)
         setContent {
-            AgentDroidTheme {
-                AppScaffold()
+            // Reading AppLocale.current here makes the whole tree follow the
+            // language picker without recreating the Activity.
+            CompositionLocalProvider(LocalStrings provides AppLocale.current.strings) {
+                AgentDroidTheme {
+                    AppScaffold()
+                }
             }
         }
     }
@@ -44,10 +52,11 @@ private data class TopDestination(val route: String, val label: String, val icon
 @Composable
 fun AppScaffold() {
     val navController = rememberNavController()
+    val s = LocalStrings.current
     val destinations = listOf(
-        TopDestination("chat", "Chat", Icons.AutoMirrored.Filled.Chat),
-        TopDestination("activity", "Activity", Icons.Filled.History),
-        TopDestination("settings", "Settings", Icons.Filled.Settings),
+        TopDestination("chat", s.tabChat, Icons.AutoMirrored.Filled.Chat),
+        TopDestination("activity", s.tabActivity, Icons.Filled.History),
+        TopDestination("settings", s.tabSettings, Icons.Filled.Settings),
     )
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination

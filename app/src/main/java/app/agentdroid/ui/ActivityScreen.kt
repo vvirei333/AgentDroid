@@ -25,6 +25,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.room.Room
 import app.agentdroid.core.storage.ChatDatabase
+import app.agentdroid.ui.i18n.LocalStrings
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -46,12 +47,13 @@ fun ActivityScreen() {
         ).build()
     }
     val events by remember { db.auditDao().recent() }.collectAsState(initial = emptyList())
+    val s = LocalStrings.current
 
     val fmt = remember { SimpleDateFormat("dd.MM HH:mm:ss", Locale.US) }
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 12.dp)) {
-        Text("Audit Log", style = MaterialTheme.typography.titleMedium)
+        Text(s.auditTitle, style = MaterialTheme.typography.titleMedium)
         Text(
-            "Every permission decision and tool execution. The model cannot write here.",
+            s.auditBody,
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -66,7 +68,7 @@ fun ActivityScreen() {
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     Text(
-                        actionLabel(e.action),
+                        actionLabel(e.action, s),
                         style = MaterialTheme.typography.labelSmall,
                         color = Color.White,
                         modifier = Modifier
@@ -80,7 +82,7 @@ fun ActivityScreen() {
                         Text(e.tool, style = MaterialTheme.typography.bodyMedium)
                         if (e.detail.isNotBlank()) {
                             Text(
-                                humanDetail(e.detail),
+                                humanDetail(e.detail, s),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -98,7 +100,7 @@ fun ActivityScreen() {
             if (events.isEmpty()) {
                 item {
                     Text(
-                        "Nothing recorded yet. Tool activity shows up here as soon as the agent acts.",
+                        s.auditEmpty,
                         style = MaterialTheme.typography.bodySmall,
                     )
                 }
@@ -108,11 +110,11 @@ fun ActivityScreen() {
 }
 
 /** Event type → short verb. Unknown actions are shown as-is (never hidden). */
-private fun actionLabel(action: String): String = when (action) {
-    "EXECUTED" -> "ran"
-    "DENIED" -> "denied"
-    "TOOL_REQUESTED" -> "asked"
-    "GRANT_SET" -> "grant"
+private fun actionLabel(action: String, s: app.agentdroid.ui.i18n.Strings): String = when (action) {
+    "EXECUTED" -> s.actRan
+    "DENIED" -> s.actDenied
+    "TOOL_REQUESTED" -> s.actAsked
+    "GRANT_SET" -> s.actGrant
     else -> action.lowercase()
 }
 
@@ -128,11 +130,14 @@ private fun actionColor(action: String, errorColor: Color): Color = when (action
  * Cleans legacy rows written before the wording fix (raw toString output) and
  * keeps new rows untouched.
  */
-private fun humanDetail(detail: String): String = when {
-    detail.startsWith("Allow(") -> "allowed"
-    detail.startsWith("Deny(") -> "denied by policy"
-    detail.startsWith("NeedsUser(") -> "waiting for the user"
-    detail.contains("ALLOW_PERSISTENT set by user") -> "granted persistently by the user"
-    detail == "policy DENY" -> "denied by policy"
+private fun humanDetail(detail: String, s: app.agentdroid.ui.i18n.Strings): String = when {
+    detail.startsWith("Allow(") || detail == "allowed" -> s.detailAllowed
+    detail.startsWith("Deny(") || detail == "policy DENY" || detail == "denied by policy" -> s.detailDenied
+    detail.startsWith("NeedsUser(") -> s.detailWaiting
+    detail == "confirmed by user" -> s.detailConfirmed
+    detail.contains("ALLOW_PERSISTENT set by user") -> s.detailGranted
+    detail == "allowed by persistent grant" -> s.detailAllowedPersistent
+    detail == "allowed by session grant" -> s.detailAllowedSession
+    detail.startsWith("denied: ") -> s.detailDenied + ": " + detail.removePrefix("denied: ")
     else -> detail
 }

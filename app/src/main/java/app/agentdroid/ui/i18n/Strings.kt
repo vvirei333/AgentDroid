@@ -1,0 +1,447 @@
+package app.agentdroid.ui.i18n
+
+import android.content.Context
+import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+
+/** Supported UI languages. Adding one = one more object below + a Lang entry. */
+enum class Lang(val code: String, val nativeName: String, val strings: Strings) {
+    EN("en", "English", En),
+    RU("ru", "Русский", Ru),
+
+    ;
+
+    companion object {
+        fun from(code: String?): Lang? = entries.firstOrNull { it.code == code }
+    }
+}
+
+/**
+ * The whole user-facing UI vocabulary in one typed table.
+ *
+ * Why not strings.xml + locale qualifiers: the app keeps its UI language
+ * independent of the system locale (a phone set to English should still be
+ * able to run the agent in Russian), and switching must not recreate the
+ * Activity in the middle of a streaming reply. Model-facing strings (tool
+ * descriptions, JSON errors) deliberately stay English.
+ */
+interface Strings {
+    // Tabs
+    val tabChat: String
+    val tabActivity: String
+    val tabSettings: String
+
+    // Chat
+    val sessions: String
+    val share: String
+    val newChat: String
+    val shareChat: String
+    val message: String
+    val configureFirst: String
+    val send: String
+    val stop: String
+    val copied: String
+    val retry: String
+    fun tokens(n: Long): String
+    val welcomeTitle: String
+    val welcomeBody: String
+    val openSettings: String
+    val tryAsking: String
+    val example1: String
+    val example2: String
+    val example3: String
+
+    // Sessions sheet
+    val sessionsEmpty: String
+    val rename: String
+    val delete: String
+    val deleteTitle: String
+    fun deleteBody(title: String): String
+    val save: String
+    val cancel: String
+    val current: String
+
+    // Permission dialog
+    val permissionRequired: String
+    fun permissionDirBody(tool: String, reason: String): String
+    fun permissionRunBody(tool: String, reason: String): String
+    val grant: String
+    val deny: String
+    val allow: String
+    val always: String
+
+    // Settings
+    val provider: String
+    val providerBody: String
+    val baseUrlLabel: String
+    val modelLabel: String
+    val modelSuggestions: String
+    val temperature: String
+    fun temperatureValue(v: Double): String
+    val apiKey: String
+    val apiKeyBody: String
+    val replaceKey: String
+    val systemPrompt: String
+    val optional: String
+    val testConnection: String
+    val testing: String
+    val testOk: String
+    fun testFail(detail: String): String
+    val language: String
+    val languageBody: String
+    val saved: String
+    val keyDeleted: String
+    val deleteKey: String
+
+    // Trust / autonomous mode
+    val autonomousMode: String
+    val autonomousBody: String
+    val trustPresets: String
+    val customMix: String
+    val toolGrants: String
+    val change: String
+    val grantedDirs: String
+    val noneGranted: String
+    val fsHint: String
+    val revoke: String
+    val capabilities: String
+    val downloads: String
+    val downloadsDesc: String
+    val termux: String
+    val termuxDesc: String
+    val revokeAll: String
+    val revokeAllTitle: String
+    val revokeAllBody1: String
+    val revokeAllBody2: String
+    val revokeAllBody3: String
+    val apply: String
+    val grantedAsk: String
+    val grantedDenied: String
+    val grantedSession: String
+    val grantedPersistent: String
+    fun presetTitle(name: String): String
+
+    /** Localized preset label for [app.agentdroid.permission.Preset] names. */
+    fun presetLabel(key: String): String
+
+    /** Localized one-line description of a preset. */
+    fun presetDesc(key: String): String
+    val presetSensitiveNote: String
+
+    // Activity / audit
+    val auditTitle: String
+    val auditBody: String
+    val auditEmpty: String
+    val actRan: String
+    val actDenied: String
+    val actAsked: String
+    val actGrant: String
+    val detailAllowed: String
+    val detailDenied: String
+    val detailWaiting: String
+    val detailGranted: String
+    val detailConfirmed: String
+    val detailAllowedPersistent: String
+    val detailAllowedSession: String
+}
+
+object En : Strings {
+    override val tabChat = "Chat"
+    override val tabActivity = "Activity"
+    override val tabSettings = "Settings"
+
+    override val sessions = "Sessions"
+    override val share = "Share"
+    override val newChat = "New chat"
+    override val shareChat = "Share chat"
+    override val message = "Message"
+    override val configureFirst = "Configure a provider first"
+    override val send = "Send"
+    override val stop = "Stop generation"
+    override val copied = "Copied"
+    override val retry = "Retry"
+    override fun tokens(n: Long) = "$n tokens"
+    override val welcomeTitle = "Welcome to AgentDroid"
+    override val welcomeBody =
+        "Connect any OpenAI-compatible provider (base URL, model, API key) to start " +
+            "chatting, then grant the agent capabilities in Settings → Autonomous Mode " +
+            "at your own pace."
+    override val openSettings = "Open Settings"
+    override val tryAsking = "Try asking"
+    override val example1 = "What device am I running on?"
+    override val example2 = "List the files in my granted folder"
+    override val example3 = "Create notes.txt with a summary of this chat"
+
+    override val sessionsEmpty = "No sessions yet."
+    override val rename = "Rename session"
+    override val delete = "Delete"
+    override val deleteTitle = "Delete session?"
+    override fun deleteBody(title: String) = "\"$title\" and all of its messages will be removed permanently."
+    override val save = "Save"
+    override val cancel = "Cancel"
+    override val current = "current"
+
+    override val permissionRequired = "Permission required"
+    override fun permissionDirBody(tool: String, reason: String) =
+        "The agent wants to use '$tool' but needs access to a directory. Grant opens the " +
+            "system folder picker (Storage Access Framework); the picked directory is the " +
+            "only one the agent can touch. You can revoke it in Settings later.\n\n$reason"
+    override fun permissionRunBody(tool: String, reason: String) =
+        "The agent wants to run '$tool'.\n\n$reason"
+    override val grant = "Grant"
+    override val deny = "Deny"
+    override val allow = "Allow"
+    override val always = "Always"
+
+    override val provider = "Provider"
+    override val providerBody = "Any OpenAI-compatible endpoint (OpenAI, OpenRouter, llama.cpp, LM Studio…)."
+    override val baseUrlLabel = "Base URL"
+    override val modelLabel = "Model"
+    override val modelSuggestions = "Common models"
+    override val temperature = "Temperature"
+    override fun temperatureValue(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+    override val apiKey = "API key"
+    override val apiKeyBody = "Stored encrypted (Android Keystore). Never logged, never included in chat history."
+    override val replaceKey = "Replace stored key"
+    override val systemPrompt = "System prompt"
+    override val optional = "optional"
+    override val testConnection = "Test connection"
+    override val testing = "Testing…"
+    override val testOk = "Connection works"
+    override fun testFail(detail: String) = "Connection failed: $detail"
+    override val language = "Language"
+    override val languageBody = "Interface language. Independent of the system language."
+    override val saved = "Saved"
+    override val keyDeleted = "API key deleted"
+    override val deleteKey = "Delete stored API key"
+
+    override val autonomousMode = "Autonomous Mode"
+    override val autonomousBody =
+        "Set trust boundaries per tool and per directory. The agent works inside them " +
+            "without repeated confirmations. Revoke anything at any time."
+    override val trustPresets = "Trust presets"
+    override val customMix = "Custom mix — the current grants do not match any preset."
+    override val toolGrants = "Tool grants"
+    override val change = "Change"
+    override val grantedDirs = "Granted directories (SAF)"
+    override val noneGranted = "None granted"
+    override val fsHint = "File tools can read and write here"
+    override val revoke = "Revoke"
+    override val capabilities = "Platform capabilities"
+    override val downloads = "Downloads"
+    override val downloadsDesc =
+        "Lets the agent save files into the public Downloads collection " +
+            "(MediaStore, so any file manager can open them)."
+    override val termux = "Termux"
+    override val termuxDesc =
+        "Lets the agent run a short allowlisted set of commands " +
+            "(uname, whoami, df, echo, ls) inside the Termux app. Requires Termux " +
+            "installed and its RUN_COMMAND permission granted."
+    override val revokeAll = "Revoke all trust"
+    override val revokeAllTitle = "Revoke all trust"
+    override val revokeAllBody1 = "This resets ALL tool grants to \"Confirm each time\","
+    override val revokeAllBody2 = "revokes ALL granted directories, and disables ALL capabilities."
+    override val revokeAllBody3 = "The agent will ask for confirmation on the next action."
+    override val apply = "Apply"
+    override val grantedAsk = "Confirm each time"
+    override val grantedDenied = "Denied"
+    override val grantedSession = "Allowed (this session)"
+    override val grantedPersistent = "Allowed (persistent)"
+    override fun presetTitle(name: String) = "Apply preset: $name"
+    override fun presetLabel(key: String) = key.lowercase().replaceFirstChar { it.uppercase() }
+    override fun presetDesc(key: String) = when (key) {
+        "CONSERVATIVE" -> "Read-only tools run autonomously; anything that writes requires confirmation."
+        "BALANCED" ->
+            "Read and write tools run autonomously inside granted scopes; new capabilities " +
+                "ask first. Sensitive actions always confirm."
+        else ->
+            "All non-sensitive tools run autonomously inside granted scopes. " +
+                "Sensitive actions always confirm."
+    }
+    override val presetSensitiveNote = "Sensitive tools always require confirmation regardless."
+
+    override val auditTitle = "Audit Log"
+    override val auditBody = "Every permission decision and tool execution. The model cannot write here."
+    override val auditEmpty = "Nothing recorded yet. Tool activity shows up here as soon as the agent acts."
+    override val actRan = "ran"
+    override val actDenied = "denied"
+    override val actAsked = "asked"
+    override val actGrant = "grant"
+    override val detailAllowed = "allowed"
+    override val detailDenied = "denied by policy"
+    override val detailWaiting = "waiting for the user"
+    override val detailGranted = "granted persistently by the user"
+    override val detailConfirmed = "confirmed by the user"
+    override val detailAllowedPersistent = "allowed by persistent grant"
+    override val detailAllowedSession = "allowed by session grant"
+}
+
+object Ru : Strings {
+    override val tabChat = "Чат"
+    override val tabActivity = "Журнал"
+    override val tabSettings = "Настройки"
+
+    override val sessions = "Сессии"
+    override val share = "Поделиться"
+    override val newChat = "Новый чат"
+    override val shareChat = "Поделиться чатом"
+    override val message = "Сообщение"
+    override val configureFirst = "Сначала настройте провайдера"
+    override val send = "Отправить"
+    override val stop = "Остановить генерацию"
+    override val copied = "Скопировано"
+    override val retry = "Повторить"
+    override fun tokens(n: Long) = "$n токенов"
+    override val welcomeTitle = "Добро пожаловать в AgentDroid"
+    override val welcomeBody =
+        "Подключите любой OpenAI-совместимый провайдер (base URL, модель, ключ), " +
+            "чтобы начать общение. Потом в Настройках → Автономный режим выдайте агенту " +
+            "права — по одному, в своём темпе."
+    override val openSettings = "Открыть настройки"
+    override val tryAsking = "Попробуйте спросить"
+    override val example1 = "На каком устройстве я работаю?"
+    override val example2 = "Покажи файлы в моей разрешённой папке"
+    override val example3 = "Создай notes.txt с кратким содержанием этого чата"
+
+    override val sessionsEmpty = "Сессий пока нет."
+    override val rename = "Переименовать сессию"
+    override val delete = "Удалить"
+    override val deleteTitle = "Удалить сессию?"
+    override fun deleteBody(title: String) = "\"$title\" и все её сообщения будут удалены навсегда."
+    override val save = "Сохранить"
+    override val cancel = "Отмена"
+    override val current = "текущая"
+
+    override val permissionRequired = "Требуется разрешение"
+    override fun permissionDirBody(tool: String, reason: String) =
+        "Агент хочет использовать '$tool', но ему нужен доступ к папке. Кнопка «Разрешить» " +
+            "откроет системный выбор папки (Storage Access Framework); только выбранная папка " +
+            "будет доступна агенту. Отозвать можно позже в Настройках.\n\n$reason"
+    override fun permissionRunBody(tool: String, reason: String) =
+        "Агент хочет запустить '$tool'.\n\n$reason"
+    override val grant = "Разрешить"
+    override val deny = "Запретить"
+    override val allow = "Разрешить"
+    override val always = "Всегда"
+
+    override val provider = "Провайдер"
+    override val providerBody = "Любой OpenAI-совместимый эндпоинт (OpenAI, OpenRouter, llama.cpp, LM Studio…)."
+    override val baseUrlLabel = "Base URL"
+    override val modelLabel = "Модель"
+    override val modelSuggestions = "Популярные модели"
+    override val temperature = "Температура"
+    override fun temperatureValue(v: Double) = String.format(java.util.Locale.US, "%.2f", v)
+    override val apiKey = "API-ключ"
+    override val apiKeyBody = "Хранится в зашифрованном виде (Android Keystore). Не логируется и не попадает в историю чата."
+    override val replaceKey = "Заменить сохранённый ключ"
+    override val systemPrompt = "Системный промпт"
+    override val optional = "необязательно"
+    override val testConnection = "Проверить подключение"
+    override val testing = "Проверяем…"
+    override val testOk = "Подключение работает"
+    override fun testFail(detail: String) = "Не удалось подключиться: $detail"
+    override val language = "Язык"
+    override val languageBody = "Язык интерфейса. Не зависит от языка системы."
+    override val saved = "Сохранено"
+    override val keyDeleted = "API-ключ удалён"
+    override val deleteKey = "Удалить сохранённый ключ"
+
+    override val autonomousMode = "Автономный режим"
+    override val autonomousBody =
+        "Задайте границы доверия для каждого инструмента и каждой папки. Внутри них агент " +
+            "работает без постоянных подтверждений. Отозвать можно в любой момент."
+    override val trustPresets = "Пресеты доверия"
+    override val customMix = "Своя настройка — текущие права не совпадают ни с одним пресетом."
+    override val toolGrants = "Права инструментов"
+    override val change = "Изменить"
+    override val grantedDirs = "Разрешённые папки (SAF)"
+    override val noneGranted = "Пока нет"
+    override val fsHint = "Файловые инструменты могут читать и писать здесь"
+    override val revoke = "Отозвать"
+    override val capabilities = "Возможности платформы"
+    override val downloads = "Загрузки"
+    override val downloadsDesc =
+        "Позволяет агенту сохранять файлы в общую папку «Загрузки» " +
+            "(MediaStore — файл будет виден любому файловому менеджеру)."
+    override val termux = "Termux"
+    override val termuxDesc =
+        "Позволяет агенту выполнять короткий белый список команд " +
+            "(uname, whoami, df, echo, ls) внутри приложения Termux. Нужен установленный " +
+            "Termux и выданное разрешение RUN_COMMAND."
+    override val revokeAll = "Отозвать все права"
+    override val revokeAllTitle = "Отозвать все права"
+    override val revokeAllBody1 = "Все права инструментов вернутся к «Спрашивать каждый раз»,"
+    override val revokeAllBody2 = "все разрешённые папки будут отозваны, возможности отключены."
+    override val revokeAllBody3 = "Следующее действие агент будет подтверждать у вас."
+    override val apply = "Применить"
+    override val grantedAsk = "Спрашивать каждый раз"
+    override val grantedDenied = "Запрещено"
+    override val grantedSession = "Разрешено (до перезапуска)"
+    override val grantedPersistent = "Разрешено (постоянно)"
+    override fun presetTitle(name: String) = "Применить пресет: $name"
+    override fun presetLabel(key: String) = when (key) {
+        "CONSERVATIVE" -> "Осторожный"
+        "BALANCED" -> "Сбалансированный"
+        "ADVANCED" -> "Продвинутый"
+        else -> key
+    }
+    override fun presetDesc(key: String) = when (key) {
+        "CONSERVATIVE" ->
+            "Инструменты только для чтения работают сами; всё, что пишет, требует подтверждения."
+        "BALANCED" ->
+            "Чтение и запись работают сами внутри выданных папок; новые возможности сначала " +
+                "спрашивают. Чувствительные действия всегда подтверждаются."
+        else ->
+            "Все нечувствительные инструменты работают сами внутри выданных папок. " +
+                "Чувствительные действия всегда подтверждаются."
+    }
+    override val presetSensitiveNote = "Чувствительные действия всегда требуют подтверждения."
+
+    override val auditTitle = "Журнал действий"
+    override val auditBody = "Каждое решение о доступе и запуск инструмента. Модель не может сюда писать."
+    override val auditEmpty = "Пока пусто. Активность агента появится здесь, как только он что-то сделает."
+    override val actRan = "выполнено"
+    override val actDenied = "запрещено"
+    override val actAsked = "запрос"
+    override val actGrant = "право"
+    override val detailAllowed = "разрешено"
+    override val detailDenied = "запрещено политикой"
+    override val detailWaiting = "ждёт ответа пользователя"
+    override val detailGranted = "право выдано пользователем (постоянно)"
+    override val detailConfirmed = "подтверждено пользователем"
+    override val detailAllowedPersistent = "разрешено постоянным правом"
+    override val detailAllowedSession = "разрешено правом на сессию"
+}
+
+/** Current UI vocabulary; provided at the Compose root. */
+val LocalStrings = staticCompositionLocalOf<Strings> { En }
+
+/**
+ * App-wide UI language: independent of the system locale, survives restarts,
+ * and is observable from Compose (changing it re-renders, no Activity restart).
+ */
+object AppLocale {
+    private const val KEY = "ui_language"
+    private var prefs: SharedPreferences? = null
+
+    var current: Lang by mutableStateOf(Lang.EN)
+        private set
+
+    fun init(context: Context) {
+        if (prefs != null) return
+        val p = context.getSharedPreferences("agentdroid_ui", Context.MODE_PRIVATE)
+        prefs = p
+        // Default to the system language when it is one we speak.
+        val stored = p.getString(KEY, null)
+        val system = Lang.from(java.util.Locale.getDefault().language)
+        current = Lang.from(stored) ?: system ?: Lang.EN
+    }
+
+    fun set(lang: Lang) {
+        current = lang
+        prefs?.edit()?.putString(KEY, lang.code)?.apply()
+    }
+}

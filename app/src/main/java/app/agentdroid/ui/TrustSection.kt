@@ -1,10 +1,12 @@
 package app.agentdroid.ui
 
 import android.app.Application
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
@@ -28,6 +30,8 @@ import app.agentdroid.permission.PermissionManager
 import app.agentdroid.permission.Preset
 import app.agentdroid.permission.ToolPolicy
 import app.agentdroid.permission.TrustPresets
+import app.agentdroid.ui.i18n.LocalStrings
+import app.agentdroid.ui.i18n.Strings
 
 /**
  * Autonomous Mode / trusted permissions screen (M4+M5).
@@ -39,6 +43,7 @@ import app.agentdroid.permission.TrustPresets
 @Composable
 fun TrustSection(knownTools: List<Tool>) {
     val context = LocalContextApplication()
+    val s = LocalStrings.current
     val permissions = remember { PermissionManager.get(context) }
     var revision by remember { mutableStateOf(0) } // force recompose on edits
 
@@ -47,30 +52,32 @@ fun TrustSection(knownTools: List<Tool>) {
     var previewTitle by remember { mutableStateOf("") }
     var previewAction by remember { mutableStateOf<(() -> Unit)?>(null) }
 
-    Text("Autonomous Mode", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp))
+    Text(s.autonomousMode, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 24.dp))
     Text(
-        "Set trust boundaries per tool and per directory. The agent works inside " +
-            "them without repeated confirmations. Revoke anything at any time.",
+        s.autonomousBody,
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 
     // -- Batch presets (M5) ---------------------------------------------------
 
-    Text("Trust presets", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    Text(s.trustPresets, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
     val toolNames = knownTools.map { it.name }
     val activePreset = remember(revision) { Preset.entries.firstOrNull { matchesPreset(permissions, it, toolNames) } }
-    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+    Row(
+        modifier = Modifier.horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
         Preset.entries.forEach { preset ->
             FilterChip(
                 selected = preset == activePreset,
                 onClick = {
-                    previewTitle = "Apply preset: ${preset.name.lowercase().replaceFirstChar { it.uppercase() }}"
-                    previewLines = TrustPresets.describe(preset)
+                    previewTitle = s.presetTitle(s.presetLabel(preset.name))
+                    previewLines = s.presetDesc(preset.name)
                         .let { listOf(it, "") } +
                         TrustPresets.policies(preset, toolNames)
-                            .map { "• ${it.first} → ${describeGrant(it.second)}" } +
-                        listOf("", "Sensitive tools always require confirmation regardless.")
+                            .map { "• ${it.first} → ${describeGrant(it.second, s)}" } +
+                        listOf("", s.presetSensitiveNote)
                     previewAction = {
                         TrustPresets.policies(preset, toolNames).forEach { (tool, grant) ->
                             permissions.setPolicy(tool, ToolPolicy(grant))
@@ -78,13 +85,13 @@ fun TrustSection(knownTools: List<Tool>) {
                         revision++
                     }
                 },
-                label = { Text(preset.name.lowercase().replaceFirstChar { it.uppercase() }) },
+                label = { Text(s.presetLabel(preset.name), maxLines = 1, softWrap = false) },
             )
         }
     }
     Text(
-        activePreset?.let { TrustPresets.describe(it) }
-            ?: "Custom mix — the current grants do not match any preset.",
+        activePreset?.let { s.presetDesc(it.name) }
+            ?: s.customMix,
         style = MaterialTheme.typography.labelSmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(top = 4.dp),
@@ -92,14 +99,14 @@ fun TrustSection(knownTools: List<Tool>) {
 
     // -- Per-tool grants ------------------------------------------------------
 
-    Text("Tool grants", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    Text(s.toolGrants, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
     knownTools.forEach { tool ->
         val policy = remember(revision, tool.name) { permissions.getPolicy(tool.name) }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(tool.name, style = MaterialTheme.typography.bodyMedium)
                 Text(
-                    describeGrant(policy.grant),
+                    describeGrant(policy.grant, s),
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -107,57 +114,45 @@ fun TrustSection(knownTools: List<Tool>) {
             TextButton(onClick = {
                 permissions.setPolicy(tool.name, ToolPolicy(nextGrant(policy.grant)))
                 revision++
-            }) { Text("Change") }
+            }) { Text(s.change) }
         }
     }
 
     // -- Granted directories (per-directory scopes, M5) -----------------------
 
-    Text("Granted directories (SAF)", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    Text(s.grantedDirs, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
     val trees = remember(revision) { permissions.listTreeGrants() }
     if (trees.isEmpty()) {
-        Text("None granted", style = MaterialTheme.typography.bodySmall)
+        Text(s.noneGranted, style = MaterialTheme.typography.bodySmall)
     } else {
         trees.forEach { uri ->
             Row(modifier = Modifier.fillMaxWidth()) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(treeLabel(permissions, uri), style = MaterialTheme.typography.bodySmall)
                     Text(
-                        "fs tools can read and write here",
+                        s.fsHint,
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
                 TextButton(onClick = {
-                    previewTitle = "Revoke directory"
-                    previewLines = listOf("Revoke access to '${treeLabel(permissions, uri)}'? " +
-                        "fs tools will no longer reach it.")
+                    previewTitle = s.revoke
+                    previewLines = listOf(s.fsHint)
                     previewAction = {
                         permissions.revokeTree(uri)
                         revision++
                     }
-                }) { Text("Revoke") }
+                }) { Text(s.revoke) }
             }
         }
     }
 
     // -- Platform capabilities --------------------------------------------------
 
-    Text("Platform capabilities", style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    Text(s.capabilities, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
     val capabilities = listOf(
-        Triple(
-            "downloads_mediastore",
-            "Downloads",
-            "Lets downloads_create save files into the public Downloads collection " +
-                "(MediaStore, so any file manager can open them).",
-        ),
-        Triple(
-            "termux_enabled",
-            "Termux",
-            "Lets the agent run a short allowlisted set of commands " +
-                "(uname, whoami, df, echo, ls) inside the Termux app. " +
-                "Requires Termux installed and its RUN_COMMAND permission granted.",
-        ),
+        Triple("downloads_mediastore", s.downloads, s.downloadsDesc),
+        Triple("termux_enabled", s.termux, s.termuxDesc),
     )
     capabilities.forEach { (id, title, description) ->
         val enabled = remember(revision, id) { permissions.isCapabilityEnabled(id) }
@@ -186,12 +181,12 @@ fun TrustSection(knownTools: List<Tool>) {
 
     OutlinedButton(
         onClick = {
-            previewTitle = "Revoke all trust"
+            previewTitle = s.revokeAllTitle
             previewLines = listOf(
-                "This resets ALL tool grants to \"Confirm each time\",",
-                "revokes ALL granted directories, and disables ALL capabilities.",
+                s.revokeAllBody1,
+                s.revokeAllBody2,
                 "",
-                "The agent will ask for confirmation on the next action.",
+                s.revokeAllBody3,
             )
             previewAction = {
                 permissions.revokeAllTrust(
@@ -203,7 +198,7 @@ fun TrustSection(knownTools: List<Tool>) {
         },
         colors = ButtonDefaults.outlinedButtonColors(contentColor = MaterialTheme.colorScheme.error),
         modifier = Modifier.padding(top = 12.dp),
-    ) { Text("Revoke all trust") }
+    ) { Text(s.revokeAll) }
 
     // -- Preview dialog -----------------------------------------------------------
 
@@ -221,10 +216,10 @@ fun TrustSection(knownTools: List<Tool>) {
                     previewAction?.invoke()
                     previewLines = null
                     previewAction = null
-                }) { Text("Apply") }
+                }) { Text(s.apply) }
             },
             dismissButton = {
-                TextButton(onClick = { previewLines = null; previewAction = null }) { Text("Cancel") }
+                TextButton(onClick = { previewLines = null; previewAction = null }) { Text(s.cancel) }
             },
         )
     }
@@ -243,11 +238,11 @@ private fun matchesPreset(
     return tools.all { permissions.getPolicy(it).grant == (expected[it] ?: Grant.ASK) }
 }
 
-private fun describeGrant(g: Grant): String = when (g) {
-    Grant.ASK -> "Confirm each time"
-    Grant.DENY -> "Denied"
-    Grant.ALLOW_SESSION -> "Allowed (this session)"
-    Grant.ALLOW_PERSISTENT -> "Allowed (persistent)"
+private fun describeGrant(g: Grant, s: Strings): String = when (g) {
+    Grant.ASK -> s.grantedAsk
+    Grant.DENY -> s.grantedDenied
+    Grant.ALLOW_SESSION -> s.grantedSession
+    Grant.ALLOW_PERSISTENT -> s.grantedPersistent
 }
 
 private fun nextGrant(current: Grant): Grant = when (current) {
