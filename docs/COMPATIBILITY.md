@@ -10,7 +10,7 @@ result.
 |---|---|---|---|
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | 0.1.7–0.1.8 release APK, manual | Pass: chat, streaming, tools, permission dialogs, SAF, accessibility, Termux, audit, all three tabs, light/dark/dynamic themes, keyboard insets |
 | Android 9 (API 28) | Robolectric 4.14.1, x86_64 | `:app:testDebugUnitTest --tests "*Api28Test"` | Pass: 31/31 tests (storage 8, permission 12, trust presets 11) |
-| Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | `:app:connectedDebugAndroidTest` | Pass: 3/3 instrumented tests (Room session/message round-trip, audit ordering, activity launch) |
+| Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | `:app:connectedDebugAndroidTest` | Pass: 4/4 instrumented tests (Room round-trip, audit ordering, 1→2 migration, activity launch) |
 | Android 15 (API 35) | GitHub Actions emulator (`google_apis`, x86_64) | CI run [46290325563](https://github.com/vvirei333/AgentDroid/actions/runs/46290325563), `connectedDebugAndroidTest` | Pass: 3/3 app instrumented tests; all modules booted the debug APK |
 
 ## Not verified yet

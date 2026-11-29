@@ -11,6 +11,8 @@ import android.content.Context
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
 import kotlinx.coroutines.flow.Flow
 
 @Entity(tableName = "sessions")
@@ -93,6 +95,20 @@ abstract class ChatDatabase : RoomDatabase() {
     companion object {
         const val NAME = "agentdroid.db"
 
+        /** Version 1 had sessions/messages only; version 2 adds the audit trail. */
+        val MIGRATION_1_2 = object : Migration(1, 2) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `audit_events` (" +
+                        "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                        "`ts` INTEGER NOT NULL, " +
+                        "`action` TEXT NOT NULL, " +
+                        "`tool` TEXT NOT NULL, " +
+                        "`detail` TEXT NOT NULL)",
+                )
+            }
+        }
+
         @Volatile
         private var instance: ChatDatabase? = null
 
@@ -106,9 +122,7 @@ abstract class ChatDatabase : RoomDatabase() {
                 ChatDatabase::class.java,
                 NAME,
             )
-                // Version 2 has no migration yet; losing a local audit trail is
-                // preferable to crashing on upgrade. Revisit before 1.0.
-                .fallbackToDestructiveMigration()
+                .addMigrations(MIGRATION_1_2)
                 .build()
                 .also { instance = it }
         }

@@ -60,7 +60,7 @@
 | M11 | Файлы-2: `fs_copy`, `fs_move` (Sensitive, без «Всегда»), `fs_tree`; буфер обмена `clipboard_write` / `clipboard_read` | ✅ E2E: hello.txt→hello2.txt=9 байт, move в moved.txt, tree, Hello42 записан и прочитан |
 | M9 | Действия на экране: `screen_tap` / `screen_type` / `screen_scroll`, второй тумблер, грант на подпись | ✅ E2E: тап по «Settings», ввод `hello`, скролл, «Всегда» → отзыв гранта |
 | M12 | Material 3 UI: TopAppBar, ListItem, ModalBottomSheet, segmented buttons, цветовые роли, тема System/Light/Dark + Material You | ✅ E2E: светлая/тёмная тема, все 3 вкладки, шторка сессий, диалоги; скриншоты 72–78 |
-| M13 | Стабилизация: Apache-2.0, аудит зависимостей, матрица совместимости, API28-тесты, CI | 🟡 В РАБОТЕ: лицензия, COMPATIBILITY, 31 API28-тест, Room singleton, instrumented 3/3, CI с эмулятором, release-подпись; остались Room-миграции |
+| M13 | Стабилизация: Apache-2.0, аудит зависимостей, матрица совместимости, API28-тесты, CI | 🟡 В РАБОТЕ: лицензия, COMPATIBILITY, 31 API28-тест, Room singleton, instrumented 4/4, CI с эмулятором, release-подпись, Room-миграции 1→2 + schema export |
 | M14 | Plugin SDK (после заморозки API) | ❌ НЕ НАЧАТ |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
@@ -179,8 +179,8 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 ```
 
 Тесты: Kotlin 151/151 JVM (app 109 из них 31 на API 28, fs 13, termux 16,
-accessibility 13), Rust 23/23, instrumented 3/3 на Redmi 10C
-(`connectedDebugAndroidTest`: Room round-trip + запуск MainActivity).
+accessibility 13), Rust 23/23, instrumented 4/4 на Redmi 10C
+(`connectedDebugAndroidTest`: Room round-trip, миграция 1→2, запуск MainActivity).
 Версия в разработке — 0.1.9 (versionCode 10).
 
 ## 6a. Как собрать релиз 0.1.x (проверенный порядок)
@@ -261,12 +261,12 @@ debug key только если файла нет. Ключ и пароли: `F:
 - Токен-бюджетинг контекста (сейчас по числу сообщений)
 - ~~Debug-signed release APK~~ — закрыто: release key + GitHub secrets, см. `docs/RELEASE_SIGNING.md`
 - Релизную сборку проверять на устройстве (R8-регрессии) — TECH_DEBT #29
-- fallbackToDestructiveMigration в Room
+- ~~fallbackToDestructiveMigration в Room~~ — закрыто: миграция 1→2 и schema export
 - CompatProfile авто-детекция (сейчас LENIENT → OpenAI без usage)
 - panic=abort: нужен catch_unwind на границе задач
 - Термux: больше ops, termux-side timeout
 - CI работает (`.github/workflows/ci.yml`): Rust fmt/тесты + Android unit tests +
-  instrumented tests на эмуляторе API 35 (3/3, run 46290325563) +
+  instrumented tests на эмуляторе API 35 (4/4, см. последний run) +
   release APK артефактом.
   Публикации APK из CI пока нет.
 

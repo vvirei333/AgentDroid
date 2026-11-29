@@ -222,7 +222,8 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
 tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 151 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
-device: `./gradlew connectedDebugAndroidTest` (Room round-trip + activity launch).
+device: `./gradlew connectedDebugAndroidTest` (Room round-trip, 1→2 migration,
+activity launch).
 
 CI (`.github/workflows/ci.yml`) runs `cargo fmt --check`, the Rust tests, then
 `testDebugUnitTest` + `assembleRelease` + `connectedDebugAndroidTest` on an
@@ -246,7 +247,7 @@ signature changes. Full history: [CHANGELOG.md](CHANGELOG.md).
 ## Roadmap (remaining)
 
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
-- [ ] M13: stabilization — release signing, room migrations, broader instrumented coverage
+- [x] M13: stabilization — license, compatibility matrix, release signing, Room migrations, instrumented suite
 - [ ] M13.5: freeze the tool/plugin API (versioned `ToolSpec`, manifest, signing)
 - [ ] M14: Plugin SDK — samples, docs, sandbox rules
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening

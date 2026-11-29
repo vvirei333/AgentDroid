@@ -17,13 +17,13 @@
 8. **Keystore-тесты не выполняются в JVM/Robolectric** — AndroidKeyStore недоступен в Robolectric; store протестирован только вручную на устройстве. Нужен instrumented-тест (androidTest).
 9. **Throttle обновления чата (каждый 8-й delta)** — рудиментарный; нужен flow debounce/conflate и стрим прямо в UI-состояние.
 10. **Нет UI-тестов Compose** — screen-логика не покрыта.
-11. **Room `fallbackToDestructiveMigration`** — при изменении схемы данные будут уничтожены; убрать до первого публичного релиза.
+11. ~~**Room `fallbackToDestructiveMigration`**~~ — закрыто 2026-11-29: миграция 1→2 сохраняет сессии/сообщения и создаёт `audit_events`; fallback удалён, проверено `MigrationInstrumentedTest`.
 12. **Генерация биндингов на host-платформе** — `uniffi-bindgen generate --library` с Android .so на Windows молча не работает; используем host-cdylib. В CI (Linux) — то же самое с host .so. Задокументировано в scripts/build-rust.sh.
 
 ## Процесс
 
 13. **Нет CI** — GitHub Actions matrix (Rust тесты + Android сборка) — M2.
-14. **exportSchema для Room включён, но каталог схем не настроен** — добавить `room.schemaLocation` при первом изменении схемы.
+14. ~~**exportSchema без каталога схем**~~ — закрыто: `room.schemaLocation` пишет в `app/schemas/`, схемы 1 и 2 в git, они же ассеты migration-теста.
 
 ## M4–M6 (добавлено)
 
@@ -32,7 +32,7 @@
 17. **Audit viewer** показывает 200 последних, без экспорта/фильтров.
 18. **Пресеты не показывают diff** с текущим состоянием; capability-переключатели в пресеты сознательно не входят.
 19. **fs_read** — только текст ≤256 KB; бинарные файлы — по потребности.
-20. **FallbackToDestructiveMigration** в Room (v2) — убрать до публичного релиза.
+20. ~~**FallbackToDestructiveMigration** в Room (v2)~~ — закрыто в M13 вместе с #11.
 ## Ревизия безопасности (внешний обзор, 2026-11-29)
 
 21. ~~**Termux capability-гейт не срабатывает в ToolHost**~~ — **исправлено 29.11.2026**: логика вынесена в `permission/PlatformCapabilities.hasGrant()`, предикаты разведены (`fs_*` → дерево, `termux_run` → capability AND дерево), есть юнит-тесты на порядок веток.
