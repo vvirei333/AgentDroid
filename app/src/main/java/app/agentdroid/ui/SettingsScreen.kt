@@ -33,6 +33,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -88,6 +89,12 @@ fun SettingsScreen() {
     // Keystore decryption is not cheap; re-read only when the key changes.
     var keyRevision by remember { mutableStateOf(0) }
     val hasKey = remember(keyRevision) { secrets.loadKey(FfiChatClient.SECRET_ALIAS) != null }
+    // Saving with no pending change previously flashed "Saved" while doing nothing.
+    val hasChanges = apiKey.isNotBlank() ||
+        baseUrl != settings.baseUrl ||
+        model != settings.model ||
+        systemPrompt != settings.systemPrompt ||
+        temperature != settings.temperature
 
     Column(
         modifier = Modifier
@@ -267,6 +274,7 @@ fun SettingsScreen() {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Button(
+                    enabled = hasChanges,
                     onClick = {
                         settings.baseUrl = baseUrl
                         settings.model = model
@@ -345,7 +353,14 @@ fun SettingsScreen() {
             )
 
             val chatViewModel: ChatViewModel = androidx.lifecycle.viewmodel.compose.viewModel()
-            TrustSection(knownTools = chatViewModel.toolRegistry.all())
+            val toolRegistry by chatViewModel.toolRegistry.collectAsState()
+            TrustSection(knownTools = toolRegistry.all())
+
+            HorizontalDivider(
+                modifier = Modifier.padding(top = 20.dp, bottom = 16.dp),
+                color = MaterialTheme.colorScheme.outlineVariant,
+            )
+            PluginsSection(onToolsChanged = chatViewModel::reloadTools)
 
             Spacer(Modifier.height(32.dp))
         }

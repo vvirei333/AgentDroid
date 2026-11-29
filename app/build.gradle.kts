@@ -25,8 +25,8 @@ android {
         applicationId = "app.agentdroid"
         minSdk = 26
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.1.9"
+        versionCode = 11
+        versionName = "0.1.10"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -62,6 +62,7 @@ android {
     }
     buildFeatures {
         compose = true
+        buildConfig = true
     }
     packaging {
         resources {
@@ -91,6 +92,7 @@ dependencies {
     // script includes it (agentdroid.fs property). The app resolves fs tools
     // reflectively, so a build without the module has no file tools.
     implementation(project(":core:model"))
+    implementation(project(":plugin:api"))
     if (findProject(":tools:fs") != null) {
         implementation(project(":tools:fs"))
     }
@@ -133,4 +135,10 @@ dependencies {
     androidTestImplementation(libs.room.testing)
 
     debugImplementation(libs.compose.ui.tooling)
+}
+// The plugin execution tests bind the sample plugin. Installing it as part of
+// the connected-test task keeps device runs (and CI) self-contained without
+// requiring an extra adb step.
+tasks.matching { it.name == "connectedDebugAndroidTest" }.configureEach {
+    dependsOn(":samples:plugin-echo:installDebug")
 }

@@ -1,6 +1,7 @@
 package app.agentdroid.plugin
 
 import app.agentdroid.core.model.ToolApi
+import app.agentdroid.plugin.api.PluginProtocol
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteBuffer

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application
+        android:label="AgentDroid Echo Plugin"
+        android:allowBackup="false"
+        android:hasCode="true">
+
+        <!-- v1 plugins declare this action; the host adds it to <queries>. -->
+        <service
+            android:name=".EchoToolService"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="app.agentdroid.plugin.BIND_TOOL_SERVICE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>

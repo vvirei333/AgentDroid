@@ -1,10 +1,10 @@
-# Plugin API v1 (frozen draft)
+# Plugin API v1 (frozen)
 
-Status: **API v1 frozen; validation loader shipped, execution not shipped.**
-The descriptor, manifest schema, codec, host-side target extraction and
-installed-APK validation loader are implemented and tested (`ToolSpec`,
-`PluginManifestCodec`, `PluginTargetExtractor`, `PluginLoader`). Binding a
-plugin service, tool execution and settings UI are still M14.
+Status: **API v1 frozen; validation, discovery, bound-service execution and
+Settings UI shipped.** The descriptor, manifest schema, codec, host-side target
+extraction, installed-APK validation, AIDL transport and the sample plugin are
+implemented and tested on a physical device. The host-side API surface is
+stable for v1.
 
 This document is normative for anything that wants to call itself an AgentDroid
 plugin. Changes follow the rules in [Versioning](#versioning).
@@ -88,7 +88,7 @@ plugin. Changes follow the rules in [Versioning](#versioning).
 | `description` | 1..4096 chars; this is what the model reads. |
 | `risk` | `read_only`, `mutating`, or `sensitive`. |
 | `target` | `none`, `url_host`, `package`, `alarm`, `screen_label`, `path`, `clipboard`, `custom`. |
-| `capabilities` | ≤8 lower-case ids; unknown ids are rejected by the loader. |
+| `capabilities` | ≤8 lower-case ids. v1 treats them as declarations only: unknown ids are syntactically accepted and grant nothing. |
 | `deprecated` | Optional, default `false`; the tool stays callable until removed in v2. |
 | `parameters` | JSON Schema object, ≤32 KiB, nesting ≤16, no external trust. |
 
@@ -103,9 +103,12 @@ A plugin is an Android APK, not a bare ZIP of code:
 2. Android verifies the APK signature on install and on every update
    (APK Signature Scheme v2+). Modifying the manifest invalidates that
    signature, so the descriptor is covered without a second signature format.
-3. The host pins/allowlists the plugin signing certificate (SHA-256) in a
-   `PluginTrustStore`. An empty store trusts nothing and every signer of a
-   multi-signed APK must match. Debuggable APKs are rejected.
+3. On enable, the host pins the SHA-256 signer set of the installed APK in
+   `PluginGrants`. Every later load requires every current signer to match that
+   pinned set; an APK re-signed with a different key is rejected until the user
+   reviews the new fingerprint and enables it again. `PluginTrustStore` is the
+   fail-closed allowlist primitive: an empty store trusts nothing. Debuggable
+   APKs are always rejected.
 4. The plugin id must match the APK package name, the manifest version must
    equal the package `versionName`, and `min_agent_version` must be satisfied;
    the loader cross-checks all three before returning a descriptor.
@@ -114,30 +117,39 @@ No Ed25519 envelope is added in v1: two roots of trust would only make rotation
 and revocation harder. Certificate pinning and the allowlist are the revocation
 mechanism.
 
-## Loader (implemented)
+## Validation, discovery and grants (implemented)
 
-`PluginLoader` is side-effect free: it resolves installed metadata, checks the
-signer allowlist, reads `assets/agentdroid-plugin.json`, parses/validates the
-manifest, and returns either `LoadedPlugin` or a `Rejected` reason. It does not
-bind services, register tools or prompt the user.
+`PluginLoader` is side-effect free. `inspect(packageName)` reads installed
+metadata and the manifest without requiring trust, so Settings can show a
+candidate before the user enables it. `load(packageName)` additionally requires
+the current signer set to match the pinned set and is the only path that returns
+a `LoadedPlugin` for execution.
 
 ```kotlin
 val loader = PluginLoader(
     source = InstalledPluginPackageSource(context),
-    trustStore = PluginTrustStore.of(listOf(RELEASE_CERT_SHA256)),
+    trustStore = PluginTrustStore.of(pinnedSignerDigests),
     currentAgentVersion = BuildConfig.VERSION_NAME,
 )
 when (val result = loader.load("com.example.weather")) {
-    is PluginLoadResult.Loaded -> showPlugin(result.plugin)
+    is PluginLoadResult.Loaded -> registerTools(result.plugin)
     is PluginLoadResult.Rejected -> log(result.reason)
 }
 ```
 
-There is no automatic discovery in v1: the caller supplies a package name. The
-manifest is read with a 256 KiB cap, strict UTF-8 and a zip-entry check, so a
-malformed APK cannot exhaust the parser. An unknown package, missing asset,
+`PluginRuntime` performs discovery with
+`PackageManager.queryIntentServices(Intent(ACTION_BIND))`, filters this app,
+validates each package with `inspect`, and stores user grants through
+`PluginGrants` (SharedPreferences, package → pinned signer set). A grant is
+removed immediately when the user disables the plugin; `tools()` revalidates
+every enabled package on each registry build. Name collisions never replace a
+core tool: first registration wins and the collision is logged.
+
+The manifest is read with a 256 KiB cap, strict UTF-8 and a zip-entry check, so
+a malformed APK cannot exhaust the parser. An unknown package, missing asset,
 signature mismatch, debuggable build, version drift or newer `min_agent_version`
-all fail closed.
+all fail closed. Package visibility is declared with the
+`app.agentdroid.plugin.BIND_TOOL_SERVICE` action in the host's `<queries>`.
 
 ## Permissions and targets
 
@@ -170,19 +182,86 @@ host at a different field (`PluginTargetExtractor`):
 | `clipboard` | — | `clipboard` |
 | `custom` | — | tool-level grant; reserved, not scoped by host |
 
-## Execution boundary (M14, not shipped)
+## Execution boundary (implemented)
 
 - The plugin declares a service with action
   `app.agentdroid.plugin.BIND_TOOL_SERVICE`; the host adds that action to its
   package-visibility `<queries>` so installed plugins are visible on Android 11+.
-- The host sends `(callId, toolName, argumentsJson)` over a bound service to
-  the plugin process; the plugin returns `(json, isError)` only.
-- Tool code never receives the API key, chat history, permission state, or file
-  descriptors. File access is mediated by a host-issued, revocable handle.
-- Timeouts and cancellation are host-side; a plugin that misses the deadline is
-  reported to the model as a normal tool error.
-- The host enforces output size and JSON validity before the result enters the
-  conversation.
+- The service implements the v1 AIDL contract from `:plugin:api`:
+
+```aidl
+interface IPluginToolService {
+    String execute(String callId, String toolName, String argumentsJson);
+}
+```
+
+- The host binds one short-lived service per call with `BIND_AUTO_CREATE`, sends
+  the call, then unbinds. It never shares one binder across concurrent turns.
+- The return value is a strict JSON envelope:
+
+```json
+{"result": "<string>", "is_error": false}
+```
+
+  `result` must be a string (usually JSON that the model can read) and
+  `is_error` must be a boolean. Missing fields, wrong types, malformed JSON and
+  results over 64 KiB are rejected. Arguments over 256 KiB are rejected before
+  binding. Raw plugin output is never copied into an error message.
+- Tool code receives only `(callId, toolName, argumentsJson)`. It never receives
+  the API key, chat history, permission state, file descriptors or a host file
+  handle. v1 has no mediated file access: a plugin uses its own Android
+  permissions and process sandbox.
+- The host applies a 30 s timeout around bind + call. A Binder syscall cannot be
+  forcibly cancelled by the host, so the timeout returns a normal tool error and
+  interrupts the worker thread, but the plugin process may finish the call on
+  its own. Plugins must keep calls short and side-effect-safe on retry.
+- All tool results pass through the same risk policy and confirmation dialog as
+  core tools. A trusted plugin is treated as having the platform grant, but a
+  `sensitive` tool still requires user approval; persistent target grants use
+  `PluginTargetExtractor`, not plugin-supplied target strings.
+
+## Settings UI (implemented)
+
+Settings → Plugins lists installed packages that declare the bind action and
+shows the plugin name, version, tool count and a shortened signer fingerprint.
+Enabling opens a confirmation with the full SHA-256 fingerprint. A changed
+signer produces a blocking warning and a “Review” action; the stale grant can
+still be disabled. The plugin tool registry reloads immediately after enable or
+disable, so a newly enabled tool appears in the trust list and in the next
+agent turn without restarting the app.
+
+There is no in-app plugin store or APK installer in v1. The user installs a
+signed plugin APK through Android, then enables it in Settings.
+
+| Disabled | Signer confirmation | Enabled | Tool in Trust |
+|----------|---------------------|---------|---------------|
+| ![plugins](screenshots/80_plugins.png) | ![confirm](screenshots/81_plugin_confirm.png) | ![enabled](screenshots/82_plugin_enabled.png) | ![tool](screenshots/83_plugin_tool_trust.png) |
+
+Release-build end-to-end check: a local OpenAI-compatible fixture asks for
+`echo_say`, the user approves it, and the plugin's `PLUGIN_RELEASE_OK` result is
+returned to the model.
+
+![release plugin E2E](screenshots/84_plugin_release_e2e.png)
+
+## Sample plugin
+
+`samples/plugin-echo` is a complete v1 plugin with one read-only tool,
+`echo_say` (argument `text`). It builds as a non-debuggable APK even in the
+debug variant, which is required because the host rejects debuggable packages.
+
+```bash
+./gradlew :samples:plugin-echo:assembleDebug
+adb install -r samples/plugin-echo/build/outputs/apk/debug/plugin-echo-debug.apk
+```
+
+Package: `app.agentdroid.sample.echo`. Manifest:
+`samples/plugin-echo/src/main/assets/agentdroid-plugin.json`. Service:
+`EchoToolService` returns `{"echo": text, "length": n, "call_id": ...}` in the
+result string. The instrumented test
+`PluginExecutionInstrumentedTest` binds this package, runs `echo_say`, then
+exercises `PluginRuntime` enable → tool construction → disable. CI installs the
+sample APK on the emulator before running device tests; the test skips only
+when the sample is absent.
 
 ## Compatibility checklist for a new tool
 
@@ -191,10 +270,13 @@ host at a different field (`PluginTargetExtractor`):
 3. Declare the smallest correct `risk` and `target`.
 4. Keep the description factual; the model uses it to choose the tool.
 5. Add a manifest test and a negative test for bad arguments.
-6. Do not add a capability unless the host names it in this document.
+6. Capabilities are declarations in v1; do not rely on one for enforcement.
+7. Export the service with the bind action and implement the AIDL contract;
+   return the strict envelope and keep results under 64 KiB.
 
 ## Changelog
 
 | API | Date | Change |
 |-----|------|--------|
 | 1 | 2026-11-29 | Initial frozen surface: `ToolSpec`, manifest v1, APK-signature trust. |
+| 1 | 2026-11-29 | Host execution: AIDL transport, per-call bind, 30 s timeout, strict envelope, Settings grants, sample plugin. |

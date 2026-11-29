@@ -150,6 +150,19 @@ interface Strings {
     val capabilityOff: String
     fun capabilityOffDetail(tool: String): String
 
+    // Plugins (M14)
+    val plugins: String
+    val pluginsBody: String
+    val pluginsEmpty: String
+    val pluginEnable: String
+    val pluginDisable: String
+    val pluginSigner: String
+    val pluginSignerChanged: String
+    val pluginUpdateTrust: String
+    fun pluginToolCount(count: Int): String
+    val pluginConfirmTitle: String
+    fun pluginConfirmBody(name: String, fingerprint: String): String
+
     /** Friendly names for tool chips in chat; unknown tools fall back to raw. */
     val toolLabels: Map<String, String>
     val stoppedByUser: String
@@ -351,6 +364,23 @@ object En : Strings {
     override val accessibilityServiceOff = "Android service: off — the tool will refuse"
     override val capabilityOff = "Capability is off — this tool will refuse"
     override fun capabilityOffDetail(tool: String) = "capability off for '$tool'"
+    override val plugins = "Plugins"
+    override val pluginsBody =
+        "Installed apps can add tools through a signed v1 plugin. Only enable a " +
+            "plugin whose developer and signer you trust; its tools run in its own process."
+    override val pluginsEmpty = "No plugin apps installed. Install a signed plugin APK, then return here."
+    override val pluginEnable = "Enable"
+    override val pluginDisable = "Disable"
+    override val pluginSigner = "Signer"
+    override val pluginSignerChanged =
+        "The signing key changed. Review the new fingerprint before enabling this plugin again."
+    override val pluginUpdateTrust = "Review"
+    override fun pluginToolCount(count: Int) = if (count == 1) "1 tool" else "$count tools"
+    override val pluginConfirmTitle = "Enable this plugin?"
+    override fun pluginConfirmBody(name: String, fingerprint: String) =
+        "$name will be allowed to run the tools listed in its signed manifest.\n\n" +
+            "Signer SHA-256:\n$fingerprint\n\n" +
+            "Enable only if you trust this signer. You can disable it at any time."
     override val toolLabels = mapOf(
         "get_device_info" to "Device info",
         "list_apps" to "List apps",
@@ -589,6 +619,29 @@ object Ru : Strings {
     override val accessibilityServiceOff = "Служба в Android: выключена — инструмент откажет"
     override val capabilityOff = "Возможность выключена — инструмент откажет"
     override fun capabilityOffDetail(tool: String) = "возможность выключена для '$tool'"
+    override val plugins = "Плагины"
+    override val pluginsBody =
+        "Установленные приложения могут добавлять инструменты через подписанный плагин v1. " +
+            "Включайте только плагины, разработчику и подписи которых вы доверяете: их инструменты " +
+            "работают в отдельном процессе."
+    override val pluginsEmpty =
+        "Плагинов нет. Установите подписанный APK плагина и вернитесь сюда."
+    override val pluginEnable = "Включить"
+    override val pluginDisable = "Выключить"
+    override val pluginSigner = "Подпись"
+    override val pluginSignerChanged =
+        "Ключ подписи изменился. Проверьте новый отпечаток, прежде чем включать плагин снова."
+    override val pluginUpdateTrust = "Проверить"
+    override fun pluginToolCount(count: Int) = when {
+        count % 10 == 1 && count % 100 != 11 -> "$count инструмент"
+        count % 10 in 2..4 && count % 100 !in 12..14 -> "$count инструмента"
+        else -> "$count инструментов"
+    }
+    override val pluginConfirmTitle = "Включить плагин?"
+    override fun pluginConfirmBody(name: String, fingerprint: String) =
+        "$name сможет запускать инструменты, перечисленные в подписанном манифесте.\n\n" +
+            "SHA-256 подписи:\n$fingerprint\n\n" +
+            "Включайте, только если доверяете этой подписи. Выключить можно в любой момент."
     override val toolLabels = mapOf(
         "get_device_info" to "Об устройстве",
         "list_apps" to "Список приложений",

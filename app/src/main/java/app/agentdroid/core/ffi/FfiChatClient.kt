@@ -3,7 +3,6 @@ package app.agentdroid.core.ffi
 import app.agentdroid.core.storage.ApiSecretStore
 import app.agentdroid.core.storage.ChatSettings
 import app.agentdroid.core.storage.Redactor
-import app.agentdroid.core.tools.ToolRegistry
 import app.agentdroid.core.model.ToolResult
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.flow.Flow
@@ -42,7 +41,6 @@ interface ToolHost {
 class FfiChatClient(
     private val settings: ChatSettings,
     private val apiSecretStore: ApiSecretStore,
-    private val toolRegistry: ToolRegistry,
 ) {
     private val runtime: ChatRuntime by lazy { ChatRuntime() }
 

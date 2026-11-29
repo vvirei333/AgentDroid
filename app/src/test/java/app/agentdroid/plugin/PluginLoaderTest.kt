@@ -74,6 +74,17 @@ class PluginLoaderTest {
     }
 
     @Test
+    fun inspectShowsAnUntrustedCandidate() {
+        val loaded = loader(FakeSource(pkg()), trust = PluginTrustStore.EMPTY)
+        val inspected = loaded.inspect(packageName)
+        assertTrue(inspected is PluginInspectResult.Inspected)
+        assertEquals(
+            signer,
+            (inspected as PluginInspectResult.Inspected).candidate.signerDigests.single(),
+        )
+    }
+
+    @Test
     fun rejectsUnknownSigner() {
         val result = loader(FakeSource(pkg()), trust = PluginTrustStore.EMPTY).load(packageName)
         assertRejected(result, "not trusted")

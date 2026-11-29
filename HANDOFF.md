@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-29 (v0.1.8 опубликована; M13 закрыт, M13.5 API v1 заморожен). Прочитай это, потом docs/ARCHITECTURE.md, docs/COMPATIBILITY.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-29 (v0.1.10 собрана; M13/M13.5/M14 закрыты). Прочитай это, потом docs/ARCHITECTURE.md, docs/COMPATIBILITY.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -20,8 +20,11 @@
   SHA-256 APK — `05786123D5A4F1E2258BAAA1D911EC5F5F824443AE688E54AD5342A0EA62E62D`.
   История и теги опубликованного: `CHANGELOG.md`,
   `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`, `v0.1.7`, `v0.1.8`.
-- main: v0.1.8 опубликована, M13 закрыт, M13.5 API v1 заморожен, дальше — M14
-  (Plugin SDK: загрузчик, allowlist сертификатов, sandbox); см. `git log --oneline`.
+- main: M13 закрыт, M13.5 API v1 заморожен, M14 Plugin SDK v1 готов. Собран
+  `0.1.10` (versionCode 11): discovery, bound AIDL service, исполнение
+  инструментов, signer-pinning, Settings UI, sample `:samples:plugin-echo`.
+  204 JVM-теста, 8 instrumented на Redmi 10C; APK — `app/build/outputs/apk/release/`.
+  Следующий шаг — публикация 0.1.10 и M7 (DeX/desktop).
 - **Лицензия: Apache-2.0** (`LICENSE`, `NOTICE`, аудит зависимостей —
   `docs/THIRD_PARTY_LICENSES.md`).
 - Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)
@@ -61,8 +64,8 @@
 | M9 | Действия на экране: `screen_tap` / `screen_type` / `screen_scroll`, второй тумблер, грант на подпись | ✅ E2E: тап по «Settings», ввод `hello`, скролл, «Всегда» → отзыв гранта |
 | M12 | Material 3 UI: TopAppBar, ListItem, ModalBottomSheet, segmented buttons, цветовые роли, тема System/Light/Dark + Material You | ✅ E2E: светлая/тёмная тема, все 3 вкладки, шторка сессий, диалоги; скриншоты 72–78 |
 | M13 | Стабилизация: Apache-2.0, аудит зависимостей, матрица совместимости, API28-тесты, CI | ✅ лицензия, COMPATIBILITY, 31 API28-тест, Room singleton, instrumented 5/5, CI с эмулятором, release-подпись, Room-миграции 1→2 + schema export |
-| M13.5 | Заморозка tool/plugin API: `ToolSpec` v1, манифест v1 + кодек, host-side извлечение target, APK-подпись как корень доверия | ✅ API v1 и манифест покрыты тестами; загрузчик плагинов — в M14 |
-| M14 | Plugin SDK: загрузчик, allowlist сертификатов, sandbox, примеры | 🟡 В РАБОТЕ: валидатор APK + trust store + чтение манифеста (20 JVM-тестов, PackageManager на девайсе); дальше — bound service, discovery, UI |
+| M13.5 | Заморозка tool/plugin API: `ToolSpec` v1, манифест v1 + кодек, host-side извлечение target, APK-подпись как корень доверия | ✅ API v1, манифест, loader и AIDL-контракт покрыты тестами |
+| M14 | Plugin SDK: загрузчик, discovery, bound service, trust UI, примеры | ✅ E2E на Redmi: sample `echo_say` через Binder, enable/disable, signer change, tool в Trust; 204 JVM + 8 instrumented |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
 

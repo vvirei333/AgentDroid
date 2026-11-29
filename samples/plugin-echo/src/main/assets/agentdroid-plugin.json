@@ -1,0 +1,31 @@
+{
+  "manifest_version": 1,
+  "api_version": 1,
+  "plugin": {
+    "id": "app.agentdroid.sample.echo",
+    "version": "1.0.0",
+    "name": "Echo Plugin",
+    "description": "Sample AgentDroid v1 plugin with one read-only echo tool.",
+    "min_agent_version": "0.1.9",
+    "tool_prefix": "echo_"
+  },
+  "tools": [
+    {
+      "name": "echo_say",
+      "version": "1.0.0",
+      "description": "Echo back the provided text. Useful as a plugin SDK smoke test.",
+      "risk": "read_only",
+      "target": "none",
+      "capabilities": [],
+      "deprecated": false,
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "text": { "type": "string", "description": "Text to echo back." }
+        },
+        "required": ["text"],
+        "additionalProperties": false
+      }
+    }
+  ]
+}

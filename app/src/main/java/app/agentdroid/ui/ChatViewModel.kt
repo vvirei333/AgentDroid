@@ -28,12 +28,16 @@ import app.agentdroid.core.tools.SetAlarmTool
 import app.agentdroid.core.tools.ToolTargets
 import app.agentdroid.core.storage.AuditLog
 import app.agentdroid.core.tools.ToolRegistry
+import app.agentdroid.plugin.PluginRuntime
+import app.agentdroid.plugin.PluginTargetExtractor
+import app.agentdroid.plugin.PluginTool
 import app.agentdroid.permission.Decision
 import app.agentdroid.permission.Grant
 import app.agentdroid.permission.PermissionManager
 import app.agentdroid.permission.PlatformCapabilities
 import app.agentdroid.permission.ToolPolicy
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -82,6 +86,7 @@ data class ConfirmationUi(
     val deferred: CompletableDeferred<Boolean>,
 )
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init { AppLog.init(application) }
@@ -90,9 +95,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     private val settings = ChatSettings(application)
     private val secrets = ApiSecretStore(application)
     private val permissions = PermissionManager.get(application)
-    val toolRegistry = ToolRegistry(loadTools(application))
+    private val plugins = PluginRuntime(application)
+
+    private val _toolRegistry = MutableStateFlow(ToolRegistry(loadTools(application)))
+    val toolRegistry: StateFlow<ToolRegistry> = _toolRegistry.asStateFlow()
     private val audit = AuditLog(db.auditDao())
-    private val client = FfiChatClient(settings, secrets, toolRegistry)
+    private val client = FfiChatClient(settings, secrets)
 
     private val _uiState = MutableStateFlow(ChatUiState())
     val uiState: StateFlow<ChatUiState> = _uiState.asStateFlow()
@@ -301,21 +309,54 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Throwable) {
             AppLog.e("ChatViewModel", "accessibility module failed to load — screen tools disabled", e)
         }
+        // Enabled plugins are validated again on every load. A tool whose name
+        // already exists never replaces a core tool; the first registration
+        // wins and the collision is logged instead of crashing the registry.
+        val names = tools.mapTo(mutableSetOf()) { it.name }
+        try {
+            plugins.tools().forEach { tool ->
+                if (names.add(tool.name)) tools += tool
+                else AppLog.w("ChatViewModel", "plugin tool name collision ignored: ${tool.name}")
+            }
+        } catch (e: Throwable) {
+            AppLog.e("ChatViewModel", "plugin tools failed to load — plugins disabled", e)
+        }
         return tools
+    }
+
+    /** Rebuilds the tool set after a plugin is enabled or disabled. */
+    fun reloadTools() {
+        viewModelScope.launch {
+            try {
+                val rebuilt = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    ToolRegistry(loadTools(getApplication()))
+                }
+                _toolRegistry.value = rebuilt
+                AppLog.i("ChatViewModel", "tool registry reloaded: ${rebuilt.size} tools")
+            } catch (e: Exception) {
+                AppLog.e("ChatViewModel", "tool registry reload failed", e)
+            }
+        }
     }
 
     /** The ToolHost — the ONLY path from the agent loop to tool execution. */
     private val toolHost = object : ToolHost {
-        override fun descriptors() = toolRegistry.specs().map {
+        override fun descriptors() = toolRegistry.value.specs().map {
             uniffi.agentdroid_ffi.ToolDescriptorFfi(it.name, it.description, it.parametersJson)
         }
 
         override suspend fun resolve(callId: String, toolName: String, argumentsJson: String): ToolResult {
-            val tool = toolRegistry.get(toolName)
+            val tool = toolRegistry.value.get(toolName)
                 ?: return ToolResult("""{"error": "unknown tool '$toolName'"}""", isError = true)
 
-            val target = ToolTargets.of(toolName, argumentsJson)
-            val platformOk = platformGrantOk(toolName)
+            val spec = tool.spec()
+            val isPlugin = tool is PluginTool
+            val target = if (isPlugin) {
+                PluginTargetExtractor.target(spec.targetKind, argumentsJson)
+            } else {
+                ToolTargets.of(toolName, argumentsJson)
+            }
+            val platformOk = platformGrantOk(tool)
             // A missing capability switch cannot be fixed by answering the
             // dialog: the tool would run and fail. Fail closed right here with
             // a reason the model can relay. (Not applied to fs_*/termux_run —
@@ -356,8 +397,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         toolName,
                         decision.reason,
                         toolRequiresTree(toolName) && permissions.grantedTree() == null,
+                        riskLevel = tool.riskLevel,
                         target = target,
-                        detail = ToolTargets.detail(toolName, argumentsJson),
+                        detail = if (isPlugin) {
+                            PluginTargetExtractor.detail(spec.targetKind, argumentsJson)
+                        } else {
+                            ToolTargets.detail(toolName, argumentsJson)
+                        },
                     )
                     if (!approved) {
                         AppLog.i("ChatViewModel", "user denied: $toolName")
@@ -388,23 +434,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         is Decision.NeedsUser -> decision.reason
     }
 
-    /** Sensitive tools can only be granted per target, never per tool. */
-    private val sensitiveTools = setOf(
-        "open_url", "open_app", "set_alarm", "screen_tap", "screen_type",
-        "fs_move", "clipboard_read",
-    )
-
     /** Tools that need a granted SAF directory for their I/O. */
     private fun toolRequiresTree(toolName: String) =
         toolName.startsWith("fs_") || toolName == "termux_run"
 
-    /** Platform-side capability check per tool (M4/M6/M7: scoped grants). */
-    private fun platformGrantOk(toolName: String): Boolean =
-        PlatformCapabilities.hasGrant(
-            toolName,
-            hasTree = permissions.grantedTree() != null,
-            isCapabilityEnabled = permissions::isCapabilityEnabled,
-        )
+    /**
+     * Platform-side capability check per tool (M4/M6/M7: scoped grants).
+     * A validated, user-enabled plugin is itself the platform grant; the
+     * per-tool risk policy and confirmation dialog still apply on top.
+     */
+    private fun platformGrantOk(tool: Tool): Boolean =
+        if (tool is PluginTool) {
+            true
+        } else {
+            PlatformCapabilities.hasGrant(
+                tool.name,
+                hasTree = permissions.grantedTree() != null,
+                isCapabilityEnabled = permissions::isCapabilityEnabled,
+            )
+        }
 
     private suspend fun executeTool(tool: Tool, argumentsJson: String): ToolResult {
         AppLog.i("ChatViewModel", "executing tool: ${tool.name} [${tool.riskLevel}]")
@@ -425,13 +473,14 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         toolName: String,
         reason: String,
         needsDirectory: Boolean,
+        riskLevel: RiskLevel,
         target: String? = null,
         detail: String? = null,
     ): Boolean {
         val deferred = CompletableDeferred<Boolean>()
         _confirmation.value = ConfirmationUi(
             callId, toolName, reason, needsDirectory, target, detail,
-            canPersist = target != null || !sensitiveTools.contains(toolName),
+            canPersist = target != null || riskLevel != RiskLevel.Sensitive,
             deferred = deferred,
         )
         return deferred.await().also { _confirmation.value = null }

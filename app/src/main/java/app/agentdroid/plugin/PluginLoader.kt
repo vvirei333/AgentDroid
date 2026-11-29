@@ -13,6 +13,21 @@ data class LoadedPlugin(
     val apkPath: String,
 )
 
+/** Package + manifest metadata shown before the user grants trust. */
+data class PluginCandidate(
+    val packageName: String,
+    val versionName: String,
+    val versionCode: Long,
+    val signerDigests: Set<String>,
+    val manifest: PluginManifest,
+    val apkPath: String,
+)
+
+sealed interface PluginInspectResult {
+    data class Inspected(val candidate: PluginCandidate) : PluginInspectResult
+    data class Rejected(val packageName: String, val reason: String) : PluginInspectResult
+}
+
 sealed interface PluginLoadResult {
     data class Loaded(val plugin: LoadedPlugin) : PluginLoadResult
     data class Rejected(val packageName: String, val reason: String) : PluginLoadResult
@@ -21,9 +36,10 @@ sealed interface PluginLoadResult {
 /**
  * Validates an installed plugin APK before any of its code can run.
  *
- * The loader is deliberately side-effect free: it reads package metadata and
- * the manifest asset, checks trust and versions, and returns a descriptor. It
- * does not bind services, register tools or prompt the user.
+ * [inspect] is the untrusted-candidate path used by the plugin settings UI.
+ * [load] additionally requires a pinned signer and is the only path that can
+ * produce a [LoadedPlugin] for execution. Neither method binds a service,
+ * registers tools or prompts the user.
  */
 class PluginLoader(
     private val source: PluginPackageSource,
@@ -38,50 +54,47 @@ class PluginLoader(
         }
     }
 
-    fun load(packageName: String): PluginLoadResult {
+    fun inspect(packageName: String): PluginInspectResult {
         val pkg = source.load(packageName)
-            ?: return reject(packageName, "package is not installed or readable")
+            ?: return inspectReject(packageName, "package is not installed or readable")
         if (pkg.packageName != packageName) {
-            return reject(packageName, "package metadata mismatch")
+            return inspectReject(packageName, "package metadata mismatch")
         }
         if (pkg.debuggable) {
-            return reject(packageName, "debuggable plugins are not allowed")
-        }
-        if (!trustStore.isTrusted(pkg.signerDigests)) {
-            return reject(packageName, "signing certificate is not trusted")
+            return inspectReject(packageName, "debuggable plugins are not allowed")
         }
         val raw = try {
             manifestReader(pkg.apkPath)
         } catch (e: Exception) {
-            return reject(packageName, "cannot read manifest: ${e.message}")
+            return inspectReject(packageName, "cannot read manifest: ${e.message}")
         }
         val manifest = try {
             PluginManifestCodec.parse(raw)
         } catch (e: ManifestFormatException) {
-            return reject(packageName, "invalid manifest: ${e.message}")
+            return inspectReject(packageName, "invalid manifest: ${e.message}")
         }
         if (manifest.plugin.id != pkg.packageName) {
-            return reject(
+            return inspectReject(
                 packageName,
                 "manifest id '${manifest.plugin.id}' does not match package name",
             )
         }
         val versionName = pkg.versionName
-            ?: return reject(packageName, "package has no versionName")
+            ?: return inspectReject(packageName, "package has no versionName")
         if (manifest.plugin.version != versionName) {
-            return reject(
+            return inspectReject(
                 packageName,
                 "manifest version ${manifest.plugin.version} does not match package version $versionName",
             )
         }
         if (ToolApi.compareVersions(currentAgentVersion, manifest.plugin.minAgentVersion) < 0) {
-            return reject(
+            return inspectReject(
                 packageName,
                 "requires AgentDroid ${manifest.plugin.minAgentVersion} or newer",
             )
         }
-        return PluginLoadResult.Loaded(
-            LoadedPlugin(
+        return PluginInspectResult.Inspected(
+            PluginCandidate(
                 packageName = pkg.packageName,
                 versionName = versionName,
                 versionCode = pkg.versionCode,
@@ -92,6 +105,30 @@ class PluginLoader(
         )
     }
 
-    private fun reject(packageName: String, reason: String) =
+    fun load(packageName: String): PluginLoadResult {
+        val candidate = when (val result = inspect(packageName)) {
+            is PluginInspectResult.Rejected ->
+                return loadReject(result.packageName, result.reason)
+            is PluginInspectResult.Inspected -> result.candidate
+        }
+        if (!trustStore.isTrusted(candidate.signerDigests)) {
+            return loadReject(packageName, "signing certificate is not trusted")
+        }
+        return PluginLoadResult.Loaded(
+            LoadedPlugin(
+                packageName = candidate.packageName,
+                versionName = candidate.versionName,
+                versionCode = candidate.versionCode,
+                signerDigests = candidate.signerDigests,
+                manifest = candidate.manifest,
+                apkPath = candidate.apkPath,
+            ),
+        )
+    }
+
+    private fun inspectReject(packageName: String, reason: String) =
+        PluginInspectResult.Rejected(packageName, reason)
+
+    private fun loadReject(packageName: String, reason: String) =
         PluginLoadResult.Rejected(packageName, reason)
 }

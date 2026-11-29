@@ -22,6 +22,8 @@ rootProject.name = "AgentDroid"
 
 include(":app")
 include(":core:model")
+include(":plugin:api")
+include(":samples:plugin-echo")
 
 val fsEnabled: String? = gradle.startParameter.projectProperties["agentdroid.fs"]
     ?: gradle.startParameter.systemPropertiesArgs["agentdroid.fs"]

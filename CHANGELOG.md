@@ -4,7 +4,31 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
-## [Unreleased]
+## [0.1.10] — 2026-11-29
+
+### Added
+
+- Plugin execution end-to-end: discovery through the bind action, one bound
+  service per call with a 30 s timeout, strict `{result, is_error}` envelope,
+  bounded arguments/results, per-package signer pinning, enable/disable with a
+  fingerprint confirmation, and a sample `:samples:plugin-echo` APK. Plugin
+  tools appear in the registry and trust list immediately; core tool names
+  cannot be shadowed. A real device bind/IPC test runs in CI, and a
+  release-build run with a local OpenAI-compatible fixture had the model call
+  `echo_say` and received the plugin's result.
+
+### Tests
+
+- Kotlin 204/204 JVM (app 154, core:model 8, fs 13, termux 16, accessibility 13),
+  Rust 23/23, Android 16 device 8/8 instrumented; release APK signed with the
+  project release key.
+
+### Fixed
+
+- Settings → Save no longer flashes “Saved” when nothing changed; the button
+  stays disabled until the key, endpoint, model, prompt or temperature differs.
+
+## [0.1.9] — 2026-11-29
 
 ### Added
 
@@ -34,7 +58,7 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 - Plugin validation loader: reads the manifest asset from an installed APK
   (256 KiB cap, strict UTF-8), enforces a SHA-256 signer allowlist, rejects
   debuggable builds and package/id/version drift, and checks
-  `min_agent_version`. 20 new JVM tests; no plugin code runs yet.
+  `min_agent_version`. 20 new JVM tests.
 - Instrumented tests (`:app:connectedDebugAndroidTest`): real-SQLite Room
   round-trip and audit ordering, plus a `MainActivity` launch smoke test.
   Test tags (`screen_chat`, `screen_activity`, `screen_settings`, `nav_*`) and

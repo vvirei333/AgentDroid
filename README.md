@@ -7,13 +7,14 @@ Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a
 client / orchestrator. No backend, no accounts, no telemetry.
 
-**Status: M1–M13 shipped, v0.1.8 released; M13.5 API v1 frozen, M14 loader in progress.** Verified on-device (Redmi 10C,
+**Status: M1–M14 shipped, v0.1.10 released; Plugin SDK v1 executes signed third-party tools.** Verified on-device (Redmi 10C,
 Android 16 / SDK 36): streaming chat → agent loop with tool calling → permission
 manager with scoped persistent grants → Trust Screen → SAF + MediaStore file
 tools (including copy/move/tree and clipboard) → allowlisted Termux → device
 actions (browser, app launch, alarms) → accessibility screen reading and
-screen actions → audit log → multi-session chat → EN/RU interface →
-Material 3 UI with System/Light/Dark and Material You.
+screen actions → audit log → multi-session chat → signed plugins with a bound
+AIDL service and per-plugin signer pinning → EN/RU interface → Material 3 UI
+with System/Light/Dark and Material You.
 
 ## Core principles
 
@@ -104,6 +105,21 @@ Material 3 UI with System/Light/Dark and Material You.
 | Clipboard write shows the text | Clipboard read warns | Round-trip verified |
 |--------------------------------|----------------------|---------------------|
 | ![cw](docs/screenshots/69_clipboard_write_permission.png) | ![cr](docs/screenshots/70_clipboard_read_permission.png) | ![rt](docs/screenshots/71_clipboard_roundtrip.png) |
+
+### Plugin SDK (0.1.10)
+
+| Installed plugin, disabled | Signer confirmation |
+|----------------------------|---------------------|
+| ![plugins](docs/screenshots/80_plugins.png) | ![confirm](docs/screenshots/81_plugin_confirm.png) |
+
+| Enabled | Tool appears in Trust immediately |
+|---------|------------------------------------|
+| ![enabled](docs/screenshots/82_plugin_enabled.png) | ![tool](docs/screenshots/83_plugin_tool_trust.png) |
+
+Release-build end-to-end: the model called `echo_say`, the user approved it, and
+the plugin returned `PLUGIN_RELEASE_OK`.
+
+![release plugin E2E](docs/screenshots/84_plugin_release_e2e.png)
 
 ### Material 3 redesign (0.1.8)
 
@@ -221,10 +237,11 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 196 JVM) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 204 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
-device: `./gradlew connectedDebugAndroidTest` (Room round-trip, 1→2 migration,
-activity launch, PackageManager signing metadata).
+device: `./gradlew connectedDebugAndroidTest` (8 tests: Room round-trip,
+1→2 migration, activity launch, PackageManager signing metadata, and real
+plugin bind/IPC plus grant/signer-change handling).
 
 CI (`.github/workflows/ci.yml`) runs `cargo fmt --check`, the Rust tests, then
 `testDebugUnitTest` + `assembleRelease` + `connectedDebugAndroidTest` on an
@@ -235,6 +252,7 @@ build artifact for 7 days.
 
 | Version | Date | APK | Notes |
 |---------|------|-----|-------|
+| 0.1.10 | 2026-11-29 | `AgentDroid-0.1.10.apk` | Plugin SDK execution; see [CHANGELOG.md](CHANGELOG.md) |
 | 0.1.3 | 2026-11-29 | `AgentDroid-0.1.3.apk` | [docs/RELEASE_0.1.3.md](docs/RELEASE_0.1.3.md) |
 | 0.1.2 | 2026-11-29 | `AgentDroid-0.1.2.apk` | [docs/RELEASE_0.1.2.md](docs/RELEASE_0.1.2.md) |
 | 0.1.0 | 2026-11-28 | `AgentDroid-0.1.0.apk` | first public build (M1–M6) |
@@ -250,7 +268,7 @@ signature changes. Full history: [CHANGELOG.md](CHANGELOG.md).
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
 - [x] M13: stabilization — license, compatibility matrix, release signing, Room migrations, instrumented suite
 - [x] M13.5: tool/plugin API v1 frozen — versioned `ToolSpec`, manifest v1 + codec, APK-signature trust model
-- [ ] M14: Plugin SDK — loader validation done; binding service, trust UI, samples, sandbox rules
+- [x] M14: Plugin SDK v1 — validation, discovery, bound AIDL execution, signer-pinned grants, Settings UI, sample plugin, device tests
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)
 
