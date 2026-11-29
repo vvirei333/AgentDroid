@@ -11,6 +11,7 @@ result.
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | 0.1.7–0.1.8 release APK, manual | Pass: chat, streaming, tools, permission dialogs, SAF, accessibility, Termux, audit, all three tabs, light/dark/dynamic themes, keyboard insets |
 | Android 9 (API 28) | Robolectric 4.14.1, x86_64 | `:app:testDebugUnitTest --tests "*Api28Test"` | Pass: 31/31 tests (storage 8, permission 12, trust presets 11) |
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | `:app:connectedDebugAndroidTest` | Pass: 3/3 instrumented tests (Room session/message round-trip, audit ordering, activity launch) |
+| Android 15 (API 35) | GitHub Actions emulator (`google_apis`, x86_64) | CI run [46290325563](https://github.com/vvirei333/AgentDroid/actions/runs/46290325563), `connectedDebugAndroidTest` | Pass: 3/3 app instrumented tests; all modules booted the debug APK |
 
 ## Not verified yet
 
@@ -19,11 +20,12 @@ result.
 | Android 8.0–8.1 (26–27) | minSdk floor | no device or emulator image on the build machine |
 | Android 10–15 (29–35) | runtime permissions, scoped storage, clipboard restrictions | no devices in hand |
 | Samsung One UI, Pixel, other OEMs | accessibility service persistence, SAF providers | only Xiaomi hardware available |
-| Emulator sweep | API 26/28/30/33/35 | x86_64 emulator refuses to start: "Android Emulator hypervisor driver is not installed" (AEHD/WHPX missing on the build host) |
+| Emulator sweep (local) | API 26/28/30/33 | local x86_64 emulator refuses to start: "Android Emulator hypervisor driver is not installed" (AEHD/WHPX missing on the build host); CI covers API 35 only |
 
-The emulator gap is an environment limitation, not an app bug. On a host with
-AEHD or WHPX installed, `scripts/compat-matrix.ps1` (planned) will boot each
-image, install the release APK and run the smoke checklist below.
+The local emulator gap is an environment limitation, not an app bug. CI already
+boots an API 35 emulator and runs the instrumented suite on every push. A full
+API 26/28/30/33 sweep still needs a host with AEHD/WHPX or more CI matrix legs;
+`scripts/compat-matrix.ps1` (planned) will cover the manual smoke checklist.
 
 ## Per-OS code paths that need coverage
 

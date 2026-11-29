@@ -264,7 +264,8 @@ REPORT) остаются на русском. Заметки пишем без �
 - panic=abort: нужен catch_unwind на границе задач
 - Термux: больше ops, termux-side timeout
 - CI работает (`.github/workflows/ci.yml`): Rust fmt/тесты + Android unit tests +
-  instrumented tests на эмуляторе API 35 + release APK артефактом.
+  instrumented tests на эмуляторе API 35 (3/3, run 46290325563) +
+  release APK артефактом.
   Публикации APK из CI пока нет.
 
 ## 10. Стиль работы с юзером
