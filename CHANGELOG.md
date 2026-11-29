@@ -14,11 +14,19 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
   platform risks.
 - API 28 compatibility tests (31) running the storage and permission suites
   under Robolectric Android 9. Full JVM suite is now 151 tests.
+- GitHub Actions CI (`.github/workflows/ci.yml`): Rust formatting and workspace
+  tests, then Android unit tests and a signed release APK on Ubuntu (JDK 17,
+  NDK r28c); APK kept as a build artifact for 7 days.
 
 ### Changed
 
 - One process-wide `ChatDatabase` instead of a second Room instance opened (and
   leaked) by the audit screen on every visit.
+- `scripts/build-rust.sh` is cross-platform and generates UniFFI bindings from
+  an unstripped debug build: release builds use `strip = true`, which removes
+  the metadata and made bindgen silently emit nothing on Linux.
+- Rust sources are formatted with `cargo fmt`; `ToolCallAccumulator::apply` is
+  private, removing a private-interface warning.
 
 ## [0.1.8] — 2026-11-29
 
