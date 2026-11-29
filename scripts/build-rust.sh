@@ -12,8 +12,8 @@ cargo test --workspace
 echo "==> Cross-compiling (arm64-v8a, x86_64)"
 cargo ndk -t arm64-v8a -t x86_64 -o ../app/src/main/jniLibs build -p agentdroid-ffi --release
 
-echo "==> Host build for metadata extraction"
-cargo build -p agentdroid-ffi --release
+echo "==> Host build for metadata extraction (debug: release is stripped, metadata removed)"
+cargo build -p agentdroid-ffi
 
 # Host cdylib: .dll on Windows (Git Bash), .dylib on macOS, .so elsewhere.
 case "$(uname -s)" in
@@ -25,13 +25,9 @@ esac
 echo "==> Generating Kotlin bindings ($HOST_LIB)"
 rm -rf bindings
 mkdir -p bindings
-pwd
-ls -l "target/release/$HOST_LIB"
 cargo run --bin uniffi-bindgen -- generate \
-  --library "$PWD/target/release/$HOST_LIB" \
+  --library "$PWD/target/debug/$HOST_LIB" \
   --language kotlin --out-dir "$PWD/bindings" --no-format
-echo "bindgen exit=$?"
-find "$PWD/bindings" -maxdepth 4 -print | sort
 
 echo "==> Copying bindings into app"
 find bindings -maxdepth 3 -type f | sort
