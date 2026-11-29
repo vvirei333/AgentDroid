@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-29 (релиз v0.1.5). Прочитай это, потом docs/ARCHITECTURE.md, docs/M9_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-29 (релиз v0.1.6). Прочитай это, потом docs/ARCHITECTURE.md, docs/M10_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -11,9 +11,9 @@
 
 - Локальный репо: `F:\My Projects\AgentDroid` (Windows, Git Bash)
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
-- Релиз: **v0.1.5** опубликован 2026-11-29, APK — `dist/AgentDroid-0.1.5.apk`,
-  релиз-ноты — `docs/RELEASE_0.1.5.md`, история — `CHANGELOG.md`. Теги:
-  `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`.
+- Релиз: **v0.1.6** опубликован 2026-11-29, APK — `dist/AgentDroid-0.1.6.apk`,
+  релиз-ноты — `docs/RELEASE_0.1.6.md`, история — `CHANGELOG.md`. Теги:
+  `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`.
 - main: последний коммит — полировка Trust-экрана (см. `git log --oneline`).
 - Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)
   и **v0.1.5** (действия на экране: `screen_tap`, `screen_type`,
@@ -21,9 +21,10 @@
   target-гранты `screen_tap → "Settings"` отзываются по одному). 0.1.5
   собрана и проверена на устройстве 2026-11-29, APK —
   `dist/AgentDroid-0.1.5.apk`, ноты — `docs/RELEASE_0.1.5.md`.
-- В дереве после 0.1.5: **0.1.6** (versionCode 7) — файловые операции
+- **0.1.6** (versionCode 7) опубликована 2026-11-29 — файловые операции
   (`fs_delete`, `fs_rename`, `fs_mkdir`) и относительные подпути
-  (`probe/notes.txt`); проверено на устройстве, ждёт публикации.
+  (`probe/notes.txt`); APK — `dist/AgentDroid-0.1.6.apk`, ноты —
+  `docs/RELEASE_0.1.6.md`.
 - Пользователь: русскоязычный, общается неформально ("бро"), хочет честные
   отчёты (что сделано/что нет), фикс архитектурных блокеров ДО воркараундов,
   отчёт по каждому milestone (implementation/tests/E2E evidence/limitations/debt)
