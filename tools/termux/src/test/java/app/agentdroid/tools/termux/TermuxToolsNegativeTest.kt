@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Negative tests: termux tools must refuse cleanly when the platform
@@ -15,6 +16,7 @@ import org.robolectric.RobolectricTestRunner
  * missing. These paths run before any intent is sent.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class TermuxToolsNegativeTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()

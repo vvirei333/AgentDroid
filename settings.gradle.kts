@@ -14,6 +14,13 @@ dependencyResolutionManagement {
     repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
     repositories {
         google()
+        // Maven Central rate-limits GitHub Actions and this host (HTTP 429),
+        // including Robolectric's large android-all jars. Fetch only that
+        // group from a Maven Central mirror; everything else stays on Central.
+        maven {
+            url = uri("https://maven.aliyun.com/repository/central")
+            content { includeGroup("org.robolectric") }
+        }
         mavenCentral()
     }
 }

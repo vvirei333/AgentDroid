@@ -12,6 +12,7 @@ import org.junit.Test
  */
 //@RunWith(RobolectricTestRunner::class)
 @org.junit.runner.RunWith(org.robolectric.RobolectricTestRunner::class)
+@org.robolectric.annotation.Config(sdk = [35])
 class TermuxOpsTest {
 
     @Test

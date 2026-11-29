@@ -6,12 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 
 /**
  * Negative security tests for the fs tools: without a granted SAF tree,
  * every operation must fail with an explicit error and never touch storage.
  */
 @RunWith(RobolectricTestRunner::class)
+@Config(sdk = [35])
 class FsToolsNegativeTest {
 
     private val noTreeProvider: () -> android.net.Uri? = { null }
