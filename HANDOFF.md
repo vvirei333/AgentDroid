@@ -13,11 +13,11 @@
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
 - Последний опубликованный релиз: **v0.1.7** (2026-11-29), APK —
   `dist/AgentDroid-0.1.7.apk`, ноты — `docs/RELEASE_0.1.7.md`.
-- **v0.1.8** (versionCode 9) готова локально: `dist/AgentDroid-0.1.8.apk`,
+- **v0.1.8** (versionCode 9) опубликована 2026-11-29: `dist/AgentDroid-0.1.8.apk`,
   ноты — `docs/RELEASE_0.1.8.md`, отчёт — `docs/M12_REPORT.md`. Это
   Material 3 проход по UI + настройки темы; тесты 120/120 и Rust 23/23.
-  Публикация, тег `v0.1.8` и GitHub Release — только после явного согласия
-  пользователя.
+  Тег `v0.1.8`, релиз: https://github.com/vvirei333/AgentDroid/releases/tag/v0.1.8,
+  SHA-256 APK — `05786123D5A4F1E2258BAAA1D911EC5F5F824443AE688E54AD5342A0EA62E62D`.
   История и теги опубликованного: `CHANGELOG.md`,
   `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`, `v0.1.7`.
 - main: последний коммит — полировка Trust-экрана (см. `git log --oneline`).
