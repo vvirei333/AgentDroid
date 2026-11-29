@@ -72,6 +72,12 @@ data class ConfirmationUi(
     val target: String? = null,
     /** Human-readable target for the dialog (URL, "WhatsApp (com.whatsapp)", "07:45"). */
     val detail: String? = null,
+    /**
+     * False when "Always" cannot mean anything: a Sensitive action without a
+     * concrete target is asked per call by design, so offering a persistent
+     * button would lie to the user.
+     */
+    val canPersist: Boolean = true,
     val deferred: CompletableDeferred<Boolean>,
 )
 
@@ -279,11 +285,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 "provide",
                 Context::class.java,
                 kotlin.jvm.functions.Function0::class.java,
+                kotlin.jvm.functions.Function0::class.java,
             )
             @Suppress("UNCHECKED_CAST")
             val a11yTools = provide.invoke(
                 instance, context,
                 { permissions.isCapabilityEnabled("accessibility_enabled") },
+                { permissions.isCapabilityEnabled("accessibility_actions_enabled") },
             ) as List<Tool>
             tools += a11yTools
             AppLog.i("ChatViewModel", "accessibility tools registered: ${a11yTools.map { it.name }}")
@@ -379,6 +387,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         is Decision.NeedsUser -> decision.reason
     }
 
+    /** Sensitive tools can only be granted per target, never per tool. */
+    private val sensitiveTools = setOf(
+        "open_url", "open_app", "set_alarm", "screen_tap", "screen_type",
+    )
+
     /** Tools that need a granted SAF directory for their I/O. */
     private fun toolRequiresTree(toolName: String) =
         toolName.startsWith("fs_") || toolName == "termux_run"
@@ -414,7 +427,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         detail: String? = null,
     ): Boolean {
         val deferred = CompletableDeferred<Boolean>()
-        _confirmation.value = ConfirmationUi(callId, toolName, reason, needsDirectory, target, detail, deferred)
+        _confirmation.value = ConfirmationUi(
+            callId, toolName, reason, needsDirectory, target, detail,
+            canPersist = target != null || !sensitiveTools.contains(toolName),
+            deferred = deferred,
+        )
         return deferred.await().also { _confirmation.value = null }
     }
 

@@ -52,6 +52,15 @@ class PlatformCapabilitiesTest {
     }
 
     @Test
+    fun `screen actions need their own switch, not the reading one`() {
+        listOf("screen_tap", "screen_type", "screen_scroll").forEach { tool ->
+            assertTrue(tool, PlatformCapabilities.hasGrant(tool, false, caps("accessibility_actions_enabled")))
+            // Reading being on must never enable acting on the screen.
+            assertFalse(tool, PlatformCapabilities.hasGrant(tool, false, caps("accessibility_enabled")))
+        }
+    }
+
+    @Test
     fun `unknown tools are denied by default`() {
         // TECH_DEBT #24: the old implementation returned true for anything it
         // did not know, silently auto-allowing new tools under a persistent grant.
@@ -67,6 +76,18 @@ class PlatformCapabilitiesTest {
         assertEquals("termux_enabled", PlatformCapabilities.capabilityFor("termux_status"))
         assertEquals("termux_enabled", PlatformCapabilities.capabilityFor("termux_run"))
         assertEquals("accessibility_enabled", PlatformCapabilities.capabilityFor("read_screen"))
+        assertEquals(
+            "accessibility_actions_enabled",
+            PlatformCapabilities.capabilityFor("screen_tap"),
+        )
+        assertEquals(
+            "accessibility_actions_enabled",
+            PlatformCapabilities.capabilityFor("screen_type"),
+        )
+        assertEquals(
+            "accessibility_actions_enabled",
+            PlatformCapabilities.capabilityFor("screen_scroll"),
+        )
         assertNull(PlatformCapabilities.capabilityFor("fs_read"))
         assertNull(PlatformCapabilities.capabilityFor("open_url"))
         assertNull(PlatformCapabilities.capabilityFor("future_tool"))

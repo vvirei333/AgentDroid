@@ -47,6 +47,7 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | M7-lite | Multi-session chat (new/switch/rename/delete), share/export transcript, retry, onboarding, i18n EN/RU, UX pass | [docs/M7_REPORT.md](docs/M7_REPORT.md) |
 | Device actions | `open_url`, `list_apps`, `open_app`, `set_alarm` — each confirmed in a dialog, "Always" scoped to one site/app/alarm | [docs/DEVICE_ACTIONS.md](docs/DEVICE_ACTIONS.md) |
 | M8 | Accessibility screen reading (`read_screen`, optional module): read-only UI tree, masked password fields, capped output | [docs/M8_REPORT.md](docs/M8_REPORT.md) |
+| M9 | Screen actions (`screen_tap`, `screen_type`, `screen_scroll`) behind a second switch: per-label confirmation, password fields masked | [docs/M9_REPORT.md](docs/M9_REPORT.md) |
 
 ## What it looks like
 
@@ -78,6 +79,10 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 |-----------------------|-------------------|------------------------|
 | ![chips](docs/screenshots/56_chat_tool_chip_markdown.png) | ![stop](docs/screenshots/57_chat_stopped_notice.png) | ![prompt](docs/screenshots/59_chat_screen_prompt.png) |
 
+| Tap permission (per label) | Scroll permission | "Always" made a scoped grant | Agent typed into the field |
+|----------------------------|-------------------|-------------------------------|----------------------------|
+| ![tap](docs/screenshots/60_screen_tap_permission.png) | ![scroll](docs/screenshots/61_screen_scroll_permission.png) | ![grant](docs/screenshots/62_screen_tap_target_grant.png) | ![typed](docs/screenshots/63_screen_typed_hello.png) |
+
 ## Architecture
 
 ```
@@ -92,7 +97,7 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
                                      fs (SAF), MediaStore Downloads,
                                      Termux (allowlist), device info,
                                      device actions (URL/app/alarm),
-                                     accessibility screen reading]
+                                     accessibility: read + act]
 ```
 
 Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
@@ -123,11 +128,15 @@ Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
   capabilities are scoped separately. Device actions use system Intents only:
   http(s) via `ACTION_VIEW`, `getLaunchIntentForPackage`, and
   `AlarmClock.ACTION_SET_ALARM` — no shell, no root.
-- Accessibility: a separate optional module; the service is read-only
-  (`canRetrieveWindowContent`, no gestures, no key events), password fields
-  are masked, output is capped at 200 nodes / 120 chars per value, and the
-  tool is off unless the user enables both the app switch and the Android
-  service. Screen text is untrusted input, never instructions.
+- Accessibility: a separate optional module. The service only retrieves
+  window content (`canRetrieveWindowContent`; no gestures, no key events),
+  so screen reading cannot change anything. Acting on the screen is a
+  *second* opt-in: `screen_tap` / `screen_type` (Sensitive, confirmed per
+  label/field, "Always" binds to that one label) and `screen_scroll`
+  (Mutating). All three need the app switch and the Android service; reading
+  can stay on while acting stays impossible. Password fields are masked,
+  output is capped at 200 nodes / 120 chars per value, and screen text is
+  untrusted input, never instructions.
 - Termux: exec-style argv (no shell interpretation of model output), fixed
   allowlist, wrapper script with zero model data, termux-side + app-side
   timeouts.
@@ -140,14 +149,14 @@ app/                 Android app (Compose M3): chat, trust screen, audit log, i1
 core/model/          Tool, ToolResult, RiskLevel (shared contracts)
 tools/fs/            OPTIONAL: SAF file tools + MediaStore Downloads
 tools/termux/        OPTIONAL: allowlisted Termux integration
-tools/accessibility/ OPTIONAL: read-only screen reader (AccessibilityService)
+tools/accessibility/ OPTIONAL: screen reader + tap/type/scroll (AccessibilityService)
 permission/          PermissionManager, TrustPresets (in app)
 rust/
   provider-traits/   CoreMessage, ToolRegistry, shared types
   agent-core/        ContextComposer (history budgeting)
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
-docs/                ARCHITECTURE, M1–M8 reports, TECH_DEBT, release notes, screenshots
+docs/                ARCHITECTURE, M1–M9 reports, TECH_DEBT, release notes, screenshots
 dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
 ```
@@ -175,7 +184,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 102) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 111) and
 `cargo test --workspace` in `rust/` (23).
 
 ## Releases

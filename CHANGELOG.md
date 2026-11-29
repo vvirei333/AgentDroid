@@ -4,7 +4,32 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
-## [0.1.4] — unreleased (built and device-verified, not published yet)
+## [0.1.5] — 2026-11-29
+
+### Added
+
+- Screen actions, behind their own switch (`Settings → Trust → Platform
+  capabilities → Screen actions`), off by default:
+  - `screen_tap` taps one element by its visible label;
+  - `screen_type` replaces the text of an editable field;
+  - `screen_scroll` scrolls the screen up or down.
+- `screen_tap` and `screen_type` ask for every new label/field; "Always" binds
+  to that one label and appears in Trust as an individually revocable target
+  (`Settings → screen_tap`). Reading can stay enabled while acting stays off.
+- Confirmation dialogs say what will happen ("tap Settings on your screen")
+  and hide "Always" when a Sensitive action has no concrete target.
+
+### Changed
+
+- Screen actions use node actions, not gestures: the service still does not
+  request `canPerformGestures`, and password fields can receive text but are
+  never read back.
+
+### Tests
+
+- Kotlin 111/111 (app 78, fs 4, termux 16, accessibility 13), Rust 23/23.
+
+## [0.1.4] — 2026-11-29
 
 ### Added
 

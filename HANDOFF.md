@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-29 (релиз v0.1.3). Прочитай это, потом docs/ARCHITECTURE.md, docs/M8_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-29 (релиз v0.1.5). Прочитай это, потом docs/ARCHITECTURE.md, docs/M9_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -11,15 +11,16 @@
 
 - Локальный репо: `F:\My Projects\AgentDroid` (Windows, Git Bash)
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
-- Релиз: **v0.1.3** собран и проверен на устройстве (2026-11-29), APK —
-  `dist/AgentDroid-0.1.3.apk`, релиз-ноты — `docs/RELEASE_0.1.3.md`, история —
-  `CHANGELOG.md`. Теги: `v0.1.0`, `v0.1.2`, `v0.1.3`.
+- Релиз: **v0.1.5** собран и проверен на устройстве (2026-11-29), APK —
+  `dist/AgentDroid-0.1.5.apk`, релиз-ноты — `docs/RELEASE_0.1.5.md`, история —
+  `CHANGELOG.md`. Теги: `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`.
 - main: последний коммит — полировка Trust-экрана (см. `git log --oneline`).
-- В дереве после 0.1.3: **0.1.4** (versionCode 5) — полировка Trust (живой
-  статус службы доступности, предупреждения у инструментов с выключенной
-  возможностью, RU-лейбл службы) + UX чата (чипы инструментов, мини-Markdown,
-  кнопка «вниз», ввод во время стрима, быстрый вопрос про экран, локализация
-  «Остановлено вами» и «Новый чат»). Собрана и проверена, ждёт публикации.
+- Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)
+  и **v0.1.5** (действия на экране: `screen_tap`, `screen_type`,
+  `screen_scroll`; отдельный тумблер, подтверждение на каждую подпись,
+  target-гранты `screen_tap → "Settings"` отзываются по одному). 0.1.5
+  собрана и проверена на устройстве 2026-11-29, APK —
+  `dist/AgentDroid-0.1.5.apk`, ноты — `docs/RELEASE_0.1.5.md`.
 - Пользователь: русскоязычный, общается неформально ("бро"), хочет честные
   отчёты (что сделано/что нет), фикс архитектурных блокеров ДО воркараундов,
   отчёт по каждому milestone (implementation/tests/E2E evidence/limitations/debt)
@@ -42,7 +43,7 @@
 | — | Релиз v0.1.2: i18n + UX + фикс R8-обрезки инструментов | ✅ собран, проверен |
 | M7 | DeX/desktop UX (multi-panel, shortcuts) | ❌ НЕ НАЧАТ |
 | M8 | Accessibility: `read_screen` (optional module, read-only, пароли маскируются) | ✅ E2E: прочитан экран системных настроек, релизный APK |
-| M8.1 | Действия на экране (tap/type) — Critical, подтверждение на каждое | ❌ НЕ НАЧАТ |
+| M9 | Действия на экране: `screen_tap` / `screen_type` / `screen_scroll`, второй тумблер, грант на подпись | ✅ E2E: тап по «Settings», ввод `hello`, скролл, «Всегда» → отзыв гранта |
 | M9 | Plugin SDK | ❌ НЕ НАЧАТ |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
@@ -159,7 +160,7 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 ./gradlew assembleDebug -Pagentdroid.fs=false   # проверка модульности
 ```
 
-Тесты: Kotlin 102/102 (app 74, fs 4, termux 16, accessibility 8), Rust 23/23.
+Тесты: Kotlin 111/111 (app 78, fs 4, termux 16, accessibility 13), Rust 23/23.
 
 ## 6a. Как собрать релиз 0.1.x (проверенный порядок)
 

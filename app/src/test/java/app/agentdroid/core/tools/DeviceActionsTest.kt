@@ -161,6 +161,31 @@ class DeviceActionsTest {
     }
 
     @Test
+    fun `screen action targets are scoped to one label or field`() {
+        assertEquals("Send", ToolTargets.of("screen_tap", """{"text":"  Send  "}"""))
+        assertEquals("Email", ToolTargets.of("screen_type", """{"field":"Email","value":"x"}"""))
+        // No field label: nothing to scope a persistent grant to.
+        assertNull(ToolTargets.of("screen_type", """{"value":"x"}"""))
+        assertEquals("scroll down", ToolTargets.of("screen_scroll", """{"direction":"down"}"""))
+        assertEquals("scroll up", ToolTargets.of("screen_scroll", """{"direction":"UP"}"""))
+    }
+
+    @Test
+    fun `screen action labels are bounded and collapsed`() {
+        val long = "a".repeat(200)
+        val target = ToolTargets.of("screen_tap", """{"text":"$long"}""")
+        assertEquals(60, target!!.length)
+        assertEquals("Send now", ToolTargets.of("screen_tap", """{"text":"Send\n\nnow"}"""))
+    }
+
+    @Test
+    fun `a screen target grant unlocks only that label`() {
+        pm.setTargetGrant("screen_tap", "Send", Grant.ALLOW_PERSISTENT)
+        assertTrue(pm.evaluate("screen_tap", RiskLevel.Sensitive, true, "Send") is Decision.Allow)
+        assertTrue(pm.evaluate("screen_tap", RiskLevel.Sensitive, true, "Delete") is Decision.NeedsUser)
+    }
+
+    @Test
     fun `dialog detail is human readable`() {
         assertEquals("07:45", ToolTargets.detail("set_alarm", """{"hour":7,"minute":45}"""))
         assertEquals("WhatsApp (com.whatsapp)", ToolTargets.detail("open_app", """{"package":"com.whatsapp","label":"WhatsApp"}"""))

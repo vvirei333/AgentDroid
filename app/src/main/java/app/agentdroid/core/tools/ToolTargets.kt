@@ -20,6 +20,11 @@ object ToolTargets {
                 ?.let { runCatching { Uri.parse(it).host }.getOrNull() }
             "open_app" -> DeviceActionValidation.normalizePackage(obj.optString("package"))
             "set_alarm" -> "alarm"
+            // Screen actions: the grant is tied to THE label/field the user
+            // approved, never to the whole screen.
+            "screen_tap" -> labelTarget(obj.optString("text"))
+            "screen_type" -> labelTarget(obj.optString("field"))
+            "screen_scroll" -> scrollTarget(obj.optString("direction"))
             else -> null
         }
     }
@@ -43,7 +48,21 @@ object ToolTargets {
                 val minute = obj.optInt("minute", -1)
                 if (hour in 0..23 && minute in 0..59) "%02d:%02d".format(hour, minute) else null
             }
+            "screen_tap" -> labelTarget(obj.optString("text"))
+            "screen_type" -> labelTarget(obj.optString("field")) ?: "any editable field"
+            "screen_scroll" -> scrollTarget(obj.optString("direction"))
             else -> null
         }
+    }
+
+    /** A screen label as a grant target: trimmed, collapsed, bounded. */
+    private fun labelTarget(raw: String): String? =
+        raw.replace(Regex("\\s+"), " ").trim()
+            .take(60)
+            .takeIf { it.isNotEmpty() }
+
+    private fun scrollTarget(raw: String): String {
+        val dir = raw.trim().lowercase()
+        return if (dir == "up") "scroll up" else "scroll down"
     }
 }

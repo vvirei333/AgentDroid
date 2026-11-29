@@ -26,6 +26,7 @@ object PlatformCapabilities {
         "downloads_create" -> "downloads_mediastore"
         "termux_status", "termux_run" -> "termux_enabled"
         "read_screen" -> "accessibility_enabled"
+        "screen_tap", "screen_type", "screen_scroll" -> "accessibility_actions_enabled"
         else -> null
     }
 
@@ -41,6 +42,10 @@ object PlatformCapabilities {
         toolName == "termux_run" -> isCapabilityEnabled("termux_enabled") && hasTree
         // Screen reading, in addition to the OS accessibility service itself.
         toolName == "read_screen" -> isCapabilityEnabled("accessibility_enabled")
+        // Acting on the screen is a separate, opt-in switch: reading can stay
+        // on while tapping/typing remains impossible.
+        toolName == "screen_tap" || toolName == "screen_type" ||
+            toolName == "screen_scroll" -> isCapabilityEnabled("accessibility_actions_enabled")
         toolName in NO_CAPABILITY_NEEDED -> true
         else -> false
     }

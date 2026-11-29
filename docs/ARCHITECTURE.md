@@ -46,7 +46,7 @@ AgentDroid/
 │   ├── device/                   # Информация об устройстве
 │   ├── network/                  # HTTP
 │   ├── termux/                   # Опционально
-│   └── accessibility/            # Опционально, этап позже
+│   └── accessibility/            # Опционально: чтение экрана + действия (tap/type/scroll)
 ├── permission/                   # Permission Manager, политики подтверждений
 ├── rust/
 │   ├── agent-core/               # Ядро агента: agent loop, registry, context (чистый Rust, без Android)

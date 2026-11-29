@@ -202,6 +202,7 @@ fun TrustSection(knownTools: List<Tool>) {
         Triple("downloads_mediastore", s.downloads, s.downloadsDesc),
         Triple("termux_enabled", s.termux, s.termuxDesc),
         Triple("accessibility_enabled", s.accessibility, s.accessibilityDesc),
+        Triple("accessibility_actions_enabled", s.accessibilityActions, s.accessibilityActionsDesc),
     )
     capabilities.forEach { (id, title, description) ->
         val enabled = remember(revision, id) { permissions.isCapabilityEnabled(id) }
@@ -227,7 +228,11 @@ fun TrustSection(knownTools: List<Tool>) {
     // The app capability only makes the tool usable; the OS service is a
     // separate, stronger switch owned by Android Settings. Poll it while the
     // screen is visible: the user may enable it and come straight back.
-    if (remember(revision) { permissions.isCapabilityEnabled("accessibility_enabled") }) {
+    val a11ySwitchOn = remember(revision) {
+        permissions.isCapabilityEnabled("accessibility_enabled") ||
+            permissions.isCapabilityEnabled("accessibility_actions_enabled")
+    }
+    if (a11ySwitchOn) {
         val serviceOn by produceState(initialValue = AccessibilityStatus.isServiceEnabled(context)) {
             while (true) {
                 value = AccessibilityStatus.isServiceEnabled(context)

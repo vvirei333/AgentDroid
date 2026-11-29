@@ -75,6 +75,9 @@ interface Strings {
     fun permissionOpenUrl(url: String): String
     fun permissionOpenApp(app: String): String
     fun permissionSetAlarm(time: String): String
+    fun permissionTap(label: String): String
+    fun permissionType(field: String): String
+    fun permissionScroll(direction: String): String
     val grant: String
     val deny: String
     val allow: String
@@ -124,6 +127,8 @@ interface Strings {
     val termuxDesc: String
     val accessibility: String
     val accessibilityDesc: String
+    val accessibilityActions: String
+    val accessibilityActionsDesc: String
     val openAccessibilitySettings: String
     val accessibilityServiceOn: String
     val accessibilityServiceOff: String
@@ -227,6 +232,14 @@ object En : Strings {
     override fun permissionSetAlarm(time: String) =
         "The agent wants to set an alarm for $time.\n\n" +
             "Allow once, or Always to let the agent set alarms without asking again."
+    override fun permissionTap(label: String) =
+        "The agent wants to tap \"$label\" on your screen.\n\n" +
+            "Allow once, or Always to let it tap this exact label without asking again."
+    override fun permissionType(field: String) =
+        "The agent wants to enter text into \"$field\".\n\n" +
+            "Allow once, or Always to let it type into this exact field without asking again."
+    override fun permissionScroll(direction: String) =
+        "The agent wants to scroll the screen $direction."
     override val grant = "Grant"
     override val deny = "Deny"
     override val allow = "Allow"
@@ -290,6 +303,11 @@ object En : Strings {
         "Lets the agent read what is on screen as text. Read-only: no taps, no " +
             "typing, password fields masked. The AgentDroid service must also be " +
             "enabled in Android Accessibility settings."
+    override val accessibilityActions = "Screen actions (tap, type, scroll)"
+    override val accessibilityActionsDesc =
+        "Lets the agent tap visible elements, type into fields and scroll. Every " +
+            "new label is confirmed first; \"Always\" applies to that one label only. " +
+            "Keep this off unless you need it."
     override val openAccessibilitySettings = "Open Android Accessibility settings"
     override val accessibilityServiceOn = "Android service: on"
     override val accessibilityServiceOff = "Android service: off — the tool will refuse"
@@ -302,6 +320,9 @@ object En : Strings {
         "open_app" to "Open app",
         "set_alarm" to "Set alarm",
         "read_screen" to "Read screen",
+        "screen_tap" to "Tap on screen",
+        "screen_type" to "Type on screen",
+        "screen_scroll" to "Scroll screen",
         "fs_list" to "List files",
         "fs_read" to "Read file",
         "fs_create" to "Create file",
@@ -414,6 +435,15 @@ object Ru : Strings {
     override fun permissionSetAlarm(time: String) =
         "Агент хочет поставить будильник на $time.\n\n" +
             "«Разрешить» — один раз. «Всегда» — ставить будильники без вопросов."
+    override fun permissionTap(label: String) =
+        "Агент хочет нажать «$label» на экране.\n\n" +
+            "«Разрешить» — один раз. «Всегда» — нажимать эту подпись без вопросов."
+    override fun permissionType(field: String) =
+        "Агент хочет ввести текст в поле «$field».\n\n" +
+            "«Разрешить» — один раз. «Всегда» — вводить в это поле без вопросов."
+    override fun permissionScroll(direction: String) =
+        "Агент хочет прокрутить экран " +
+            if (direction == "up") "вверх." else "вниз."
     override val grant = "Разрешить"
     override val deny = "Запретить"
     override val allow = "Разрешить"
@@ -478,6 +508,12 @@ object Ru : Strings {
         "Агент видит, что сейчас на экране, в виде текста. Только чтение: без " +
             "нажатий и ввода, поля паролей скрыты. Службу AgentDroid нужно включить " +
             "в настройках доступности Android."
+    override val accessibilityActions = "Действия на экране (тап, ввод, скролл)"
+    override val accessibilityActionsDesc =
+        "Агент может нажимать видимые элементы, вводить текст в поля и " +
+            "прокручивать экран. Каждая новая подпись сначала подтверждается; " +
+            "«Всегда» относится только к этой одной подписи. Держите выключенным, " +
+            "если это не нужно."
     override val openAccessibilitySettings = "Открыть настройки доступности"
     override val accessibilityServiceOn = "Служба в Android: включена"
     override val accessibilityServiceOff = "Служба в Android: выключена — инструмент откажет"
@@ -490,6 +526,9 @@ object Ru : Strings {
         "open_app" to "Запустить приложение",
         "set_alarm" to "Будильник",
         "read_screen" to "Чтение экрана",
+        "screen_tap" to "Нажатие на экране",
+        "screen_type" to "Ввод на экране",
+        "screen_scroll" to "Прокрутка экрана",
         "fs_list" to "Список файлов",
         "fs_read" to "Чтение файла",
         "fs_create" to "Создание файла",

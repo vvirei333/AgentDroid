@@ -76,10 +76,11 @@ class MessageTextTest {
     fun `every registered tool has a label in both languages`() {
         val tools = listOf(
             "get_device_info", "list_apps", "open_url", "open_app", "set_alarm",
-            "read_screen", "fs_list", "fs_read", "fs_create", "downloads_create",
+            "read_screen", "screen_tap", "screen_type", "screen_scroll",
+            "fs_list", "fs_read", "fs_create", "downloads_create",
             "termux_status", "termux_run",
         )
-        assertEquals(12, En.toolLabels.size)
+        assertEquals(15, En.toolLabels.size)
         assertEquals(En.toolLabels.keys, Ru.toolLabels.keys)
         tools.forEach { tool ->
             assertTrue("EN label missing for $tool", En.toolLabels.containsKey(tool))

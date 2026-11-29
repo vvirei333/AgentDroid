@@ -140,6 +140,12 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                             s.permissionOpenApp(conf.detail)
                         conf.detail != null && conf.toolName == "set_alarm" ->
                             s.permissionSetAlarm(conf.detail)
+                        conf.detail != null && conf.toolName == "screen_tap" ->
+                            s.permissionTap(conf.detail)
+                        conf.detail != null && conf.toolName == "screen_type" ->
+                            s.permissionType(conf.detail)
+                        conf.detail != null && conf.toolName == "screen_scroll" ->
+                            s.permissionScroll(conf.detail.removePrefix("scroll "))
                         else ->
                             s.permissionRunBody(toolLabel, s.confirmationReason(conf.reason))
                     }
@@ -152,10 +158,13 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                     } else {
                         TextButton(onClick = { viewModel.denyConfirmation() }) { Text(s.deny) }
                         TextButton(onClick = { viewModel.approveConfirmation() }) { Text(s.allow) }
-                        // Persistent grant binds to THIS tool only; scope is
-                        // still limited by the tool's own restrictions.
-                        TextButton(onClick = { viewModel.approveConfirmation(always = true) }) {
-                            Text(s.always)
+                        // Persistent grant binds to THIS tool (or target); a
+                        // Sensitive action with no concrete target can only be
+                        // allowed once, so the button would lie.
+                        if (conf.canPersist) {
+                            TextButton(onClick = { viewModel.approveConfirmation(always = true) }) {
+                                Text(s.always)
+                            }
                         }
                     }
                 }
