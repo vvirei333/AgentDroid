@@ -177,7 +177,8 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 ./gradlew assembleDebug -Pagentdroid.fs=false   # проверка модульности
 ```
 
-Тесты: Kotlin 120/120 (app 78, fs 13, termux 16, accessibility 13), Rust 23/23.
+Тесты: Kotlin 151/151 (app 109 из них 31 на API 28, fs 13, termux 16,
+accessibility 13), Rust 23/23. Версия в разработке — 0.1.9 (versionCode 10).
 
 ## 6a. Как собрать релиз 0.1.x (проверенный порядок)
 
