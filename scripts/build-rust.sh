@@ -29,7 +29,16 @@ cargo run --bin uniffi-bindgen -- generate \
   --language kotlin --out-dir ./bindings --no-format
 
 echo "==> Copying bindings into app"
+find bindings -maxdepth 3 -type f | sort
+if [ -d bindings/uniffi/agentdroid_ffi ]; then
+  SRC=bindings/uniffi
+elif [ -d bindings/agentdroid_ffi ]; then
+  SRC=bindings
+else
+  echo "unexpected uniffi-bindgen layout" >&2
+  exit 1
+fi
 rm -rf ../app/src/main/java/uniffi
-cp -r bindings/uniffi ../app/src/main/java/
+cp -r "$SRC" ../app/src/main/java/uniffi
 
 echo "Done."
