@@ -13,7 +13,7 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 - `docs/COMPATIBILITY.md`: verified matrix, manual smoke checklist and known
   platform risks.
 - API 28 compatibility tests (31) running the storage and permission suites
-  under Robolectric Android 9. Full JVM suite is now 151 tests.
+  under Robolectric Android 9. Full JVM suite is now 176 tests.
 - GitHub Actions CI (`.github/workflows/ci.yml`): Rust formatting and workspace
   tests, then Android unit tests, a signed release APK and instrumented tests on
   an API 35 emulator (Ubuntu, JDK 17, NDK r28c); APK kept as a build artifact
@@ -25,6 +25,11 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
   `keystore.properties` consumed by Gradle, and GitHub secrets that make CI
   produce a release-signed APK. Builds without the file still fall back to the
   debug key.
+- Tool/plugin API v1 freeze: versioned `ToolSpec`/`ToolApi` with explicit
+  name, semver, size and capability rules; `PluginManifest` + JSON codec;
+  host-side target extraction (URL host, package, path, screen label, fixed
+  alarm/clipboard buckets). `docs/PLUGIN_API.md` defines the manifest, APK
+  signature trust and v1 compatibility rules. 25 new JVM tests.
 - Instrumented tests (`:app:connectedDebugAndroidTest`): real-SQLite Room
   round-trip and audit ordering, plus a `MainActivity` launch smoke test.
   Test tags (`screen_chat`, `screen_activity`, `screen_settings`, `nav_*`) and
@@ -32,6 +37,9 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
 ### Changed
 
+- `ToolRegistry` validates every tool against API v1 before registration and
+  builds model descriptors from the validated specs; malformed tools fail the
+  build/test instead of reaching the model.
 - One process-wide `ChatDatabase` instead of a second Room instance opened (and
   leaked) by the audit screen on every visit.
 - `scripts/build-rust.sh` is cross-platform and generates UniFFI bindings from

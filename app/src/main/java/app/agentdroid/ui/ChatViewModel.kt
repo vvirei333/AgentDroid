@@ -306,7 +306,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     /** The ToolHost — the ONLY path from the agent loop to tool execution. */
     private val toolHost = object : ToolHost {
-        override fun descriptors() = toolRegistry.all().map {
+        override fun descriptors() = toolRegistry.specs().map {
             uniffi.agentdroid_ffi.ToolDescriptorFfi(it.name, it.description, it.parametersJson)
         }
 

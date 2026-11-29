@@ -7,7 +7,7 @@ Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a
 client / orchestrator. No backend, no accounts, no telemetry.
 
-**Status: M1–M12 shipped, v0.1.8 released.** Verified on-device (Redmi 10C,
+**Status: M1–M13 shipped, v0.1.8 released; M13.5 API v1 frozen.** Verified on-device (Redmi 10C,
 Android 16 / SDK 36): streaming chat → agent loop with tool calling → permission
 manager with scoped persistent grants → Trust Screen → SAF + MediaStore file
 tools (including copy/move/tree and clipboard) → allowlisted Termux → device
@@ -57,6 +57,7 @@ Material 3 UI with System/Light/Dark and Material You.
 | M11 | Copy/move (`fs_copy`, `fs_move`), folder tree (`fs_tree`), clipboard read/write | [docs/M11_REPORT.md](docs/M11_REPORT.md) |
 | M12 | Material 3 UI pass: app bars, lists, sheets, dialogs, color roles, theme + Material You settings | [docs/M12_REPORT.md](docs/M12_REPORT.md) |
 | M13 | Stabilization: Apache-2.0 license + dependency audit, compatibility matrix, API 28 tests, tech debt | [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) |
+| M13.5 | Frozen tool/plugin API v1: versioned `ToolSpec`, manifest schema + codec, host-side target extraction | [docs/PLUGIN_API.md](docs/PLUGIN_API.md) |
 
 ## What it looks like
 
@@ -191,7 +192,7 @@ rust/
   agent-core/        ContextComposer (history budgeting)
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
-docs/                ARCHITECTURE, M1–M12 reports, compatibility, licenses,
+docs/                ARCHITECTURE, M1–M12 reports, PLUGIN_API, compatibility, licenses,
                      TECH_DEBT, signing runbook, release notes, screenshots
 dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
@@ -220,7 +221,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 151 JVM) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 176 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
 device: `./gradlew connectedDebugAndroidTest` (Room round-trip, 1→2 migration,
 activity launch).
@@ -248,8 +249,8 @@ signature changes. Full history: [CHANGELOG.md](CHANGELOG.md).
 
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
 - [x] M13: stabilization — license, compatibility matrix, release signing, Room migrations, instrumented suite
-- [ ] M13.5: freeze the tool/plugin API (versioned `ToolSpec`, manifest, signing)
-- [ ] M14: Plugin SDK — samples, docs, sandbox rules
+- [x] M13.5: tool/plugin API v1 frozen — versioned `ToolSpec`, manifest v1 + codec, APK-signature trust model
+- [ ] M14: Plugin SDK — loader, trust allowlist, samples, sandbox rules
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)
 

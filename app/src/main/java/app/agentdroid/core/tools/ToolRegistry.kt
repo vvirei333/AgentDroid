@@ -4,6 +4,8 @@ import android.os.Build
 import app.agentdroid.core.log.AppLog
 import app.agentdroid.core.model.RiskLevel
 import app.agentdroid.core.model.Tool
+import app.agentdroid.core.model.ToolApi
+import app.agentdroid.core.model.ToolSpec
 import app.agentdroid.core.model.ToolResult
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -14,18 +16,35 @@ class ToolRegistry(tools: List<Tool>) {
 
     private val ordered: List<Tool>
     private val byName: Map<String, Tool>
+    private val specList: List<ToolSpec>
+    private val specs: Map<String, ToolSpec>
 
     init {
         val seen = mutableSetOf<String>()
+        val validated = ArrayList<ToolSpec>(tools.size)
         for (t in tools) {
-            require(t.name.isNotBlank()) { "tool name is empty" }
-            require(seen.add(t.name)) { "duplicate tool name: ${t.name}" }
+            val spec = t.spec()
+            val errors = spec.validate()
+            require(errors.isEmpty()) {
+                "tool '${t.name}' violates tool API ${ToolApi.VERSION}: ${errors.joinToString("; ")}"
+            }
+            require(spec.name == t.name) { "tool name mismatch: '${t.name}' vs '${spec.name}'" }
+            require(seen.add(spec.name)) { "duplicate tool name: ${spec.name}" }
             // Schema must be a JSON object.
-            val schema = JSONObject(t.parametersJson)
-            require(schema.opt("type") == "object") { "tool '${t.name}': schema must be an object type" }
+            val schema = try {
+                JSONObject(spec.parametersJson)
+            } catch (e: Exception) {
+                throw IllegalArgumentException("tool '${spec.name}': parameters is not valid JSON", e)
+            }
+            require(schema.opt("type") == "object") {
+                "tool '${spec.name}': schema must be an object type"
+            }
+            validated += spec
         }
         ordered = tools.toList()
         byName = tools.associateBy { it.name }
+        specList = validated.toList()
+        specs = validated.associateBy { it.name }
     }
 
     val size: Int get() = ordered.size
@@ -33,6 +52,11 @@ class ToolRegistry(tools: List<Tool>) {
     fun all(): List<Tool> = ordered
 
     fun get(name: String): Tool? = byName[name]
+
+    /** Frozen descriptors in registration order. */
+    fun specs(): List<ToolSpec> = specList
+
+    fun spec(name: String): ToolSpec? = specs[name]
 }
 
 /**

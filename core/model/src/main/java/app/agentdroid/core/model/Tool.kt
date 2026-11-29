@@ -17,6 +17,30 @@ interface Tool {
     /** Risk classification the Permission Manager enforces on. */
     val riskLevel: RiskLevel
 
+    /** Tool API this implementation was written against. */
+    val apiVersion: Int get() = ToolApi.VERSION
+
+    /** Implementation version shown in manifests; bump on behavior changes. */
+    val toolVersion: String get() = "1.0.0"
+
+    /** Platform capabilities this tool needs; empty for core actions. */
+    val capabilities: Set<String> get() = emptySet()
+
+    /** How the Permission Manager scopes grants for this tool. */
+    val targetKind: TargetKind get() = TargetKind.NONE
+
+    /** Validated descriptor for this implementation. */
+    fun spec(): ToolSpec = ToolSpec(
+        apiVersion = apiVersion,
+        name = name,
+        version = toolVersion,
+        description = description,
+        parametersJson = parametersJson,
+        riskLevel = riskLevel,
+        capabilities = capabilities,
+        targetKind = targetKind,
+    )
+
     /** Executes the tool. Must return JSON (or an error message). */
     suspend fun execute(argumentsJson: String): ToolResult
 }
