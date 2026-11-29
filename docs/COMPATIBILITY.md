@@ -1,6 +1,6 @@
 # Compatibility matrix
 
-Status: 2026-11-29, after 0.1.10. This file records only what was actually run —
+Status: 2026-11-30, after 0.1.11. This file records only what was actually run —
 no "should work" rows. Add a row only with a build, a device/emulator name and a
 result.
 
@@ -8,8 +8,8 @@ result.
 
 | OS | Device | Build / method | Result |
 |---|---|---|---|
-| Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | 0.1.7–0.1.10 release APK, manual | Pass: chat, streaming, tools, permission dialogs, SAF, accessibility, Termux, audit, all three tabs, light/dark/dynamic themes, keyboard insets, plugin enable/disable, signer confirmation and the localized actionable provider-error card |
-| JVM (host) | Gradle, JDK 17 | `./gradlew testDebugUnitTest` | Pass: 207/207 tests (app 157, core:model 8, fs 13, termux 16, accessibility 13), 0 failures |
+| Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | 0.1.7–0.1.11 release APK, manual | Pass: chat, streaming, tools, permission dialogs, SAF, accessibility, Termux, audit, all three tabs, light/dark/dynamic themes, keyboard insets, plugin enable/disable, signer confirmation, daily-driver tools (status, page fetch, calendar, share, maps, search) and the localized actionable provider-error card |
+| JVM (host) | Gradle, JDK 17 | `./gradlew testDebugUnitTest` | Pass: 215/215 tests (app 165, core:model 8, fs 13, termux 16, accessibility 13), 0 failures |
 | Android 9 (API 28) | Robolectric 4.14.1, x86_64 | `:app:testDebugUnitTest --tests "*Api28Test"` | Pass: 31/31 tests (storage 8, permission 12, trust presets 11) |
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | `:app:connectedDebugAndroidTest` | Pass: 9/9 instrumented tests (Room round-trip, audit ordering, 1→2 migration, activity launch, PackageManager signer/APK metadata, real plugin bind/IPC, grant/tool construction, changed-signer detection, stale-tool rejection after disable) |
 | Android 15 (API 35) | GitHub Actions emulator (`google_apis`, x86_64) | CI run [46313182034](https://github.com/vvirei333/AgentDroid/actions/runs/46313182034), `connectedDebugAndroidTest` | Pass: 9/9 app instrumented tests (incl. Room 1→2 migration, signer metadata, real plugin bind/IPC and stale-tool rejection); release APK signed with the release key |
@@ -58,6 +58,9 @@ API 26/28/30/33 sweep still needs a host with AEHD/WHPX or more CI matrix legs;
    reports "not installed" instead of crashing.
 9. Keyboard: focus input, rotate, close keyboard — no gap, no hidden field.
 10. Background: send a long request, press Home, return — stream state is sane.
+11. Daily tools: `get_device_status` returns battery/network/sound; `web_fetch`
+    reads `https://example.com`; calendar opens a prefilled editor; share opens
+    the chooser; maps and `search_web` open without ActivityNotFoundException.
 
 ## Known platform risks (to test, not fixed yet)
 
@@ -84,6 +87,6 @@ API 26/28/30/33 sweep still needs a host with AEHD/WHPX or more CI matrix legs;
 ./gradlew.bat connectedDebugAndroidTest
 
 # physical device smoke
-adb install -r dist/AgentDroid-0.1.10.apk
+adb install -r dist/AgentDroid-0.1.11.apk
 adb shell am start -n app.agentdroid/.MainActivity
 ```

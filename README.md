@@ -7,14 +7,15 @@ Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a
 client / orchestrator. No backend, no accounts, no telemetry.
 
-**Status: M1–M14 shipped, v0.1.10 released; Plugin SDK v1 executes signed third-party tools.** Verified on-device (Redmi 10C,
+**Status: M1–M15 shipped, v0.1.11 released; Plugin SDK v1 executes signed third-party tools.** Verified on-device (Redmi 10C,
 Android 16 / SDK 36): streaming chat → agent loop with tool calling → permission
 manager with scoped persistent grants → Trust Screen → SAF + MediaStore file
 tools (including copy/move/tree and clipboard) → allowlisted Termux → device
-actions (browser, app launch, alarms) → accessibility screen reading and
-screen actions → audit log → multi-session chat → signed plugins with a bound
-AIDL service and per-plugin signer pinning → EN/RU interface → Material 3 UI
-with System/Light/Dark and Material You.
+actions (browser, app launch, alarms) → daily-driver tools (browser search,
+public page reader, calendar, share sheet, maps, battery/network/sound status)
+→ accessibility screen reading and screen actions → audit log → multi-session
+chat → signed plugins with a bound AIDL service and per-plugin signer pinning
+→ EN/RU interface → Material 3 UI with System/Light/Dark and Material You.
 
 ## Core principles
 
@@ -59,6 +60,8 @@ with System/Light/Dark and Material You.
 | M12 | Material 3 UI pass: app bars, lists, sheets, dialogs, color roles, theme + Material You settings | [docs/M12_REPORT.md](docs/M12_REPORT.md) |
 | M13 | Stabilization: Apache-2.0 license + dependency audit, compatibility matrix, API 28 tests, tech debt | [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) |
 | M13.5 | Frozen tool/plugin API v1: versioned `ToolSpec`, manifest schema + codec, host-side target extraction | [docs/PLUGIN_API.md](docs/PLUGIN_API.md) |
+| M14 | Plugin SDK v1: signed plugin APKs, bound AIDL service, per-plugin signer pinning, enable/disable, stale-tool revalidation | [docs/PLUGIN_API.md](docs/PLUGIN_API.md) |
+| M15 | Daily-driver tools: `search_web`, SSRF-safe `web_fetch`, calendar insert, share sheet, maps, read-only device status | [docs/DEVICE_ACTIONS.md](docs/DEVICE_ACTIONS.md) |
 
 ## What it looks like
 
@@ -106,6 +109,15 @@ with System/Light/Dark and Material You.
 |--------------------------------|----------------------|---------------------|
 | ![cw](docs/screenshots/69_clipboard_write_permission.png) | ![cr](docs/screenshots/70_clipboard_read_permission.png) | ![rt](docs/screenshots/71_clipboard_roundtrip.png) |
 
+### Daily-driver tools (0.1.11)
+
+The Trust Screen lists the new tools with their normal per-tool policies. Web
+search opens the browser (the agent does not pretend to read the results);
+`web_fetch` reads one public page; calendar/share/maps use system Intents;
+`get_device_status` is read-only.
+
+![daily tools in Trust](docs/screenshots/86_m15_daily_tools.png)
+
 ### Plugin SDK (0.1.10)
 
 | Installed plugin, disabled | Signer confirmation |
@@ -147,9 +159,10 @@ the plugin returned `PLUGIN_RELEASE_OK`.
         |                                          |
 [LLM API (BYOK)]                    [Tools in Kotlin:
                                      fs (SAF), MediaStore Downloads,
-                                     Termux (allowlist), device info,
+                                     Termux (allowlist), device info/status,
                                      device actions (URL/app/alarm),
-                                     accessibility: read + act]
+                                     daily tools (search/fetch/calendar/
+                                     share/maps), accessibility: read + act]
 ```
 
 Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
@@ -178,8 +191,10 @@ Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
   that exact target (host / package / alarms); such targets are listed in the
   Trust Screen and revocable one by one; SAF trees and MediaStore
   capabilities are scoped separately. Device actions use system Intents only:
-  http(s) via `ACTION_VIEW`, `getLaunchIntentForPackage`, and
-  `AlarmClock.ACTION_SET_ALARM` — no shell, no root.
+  http(s) via `ACTION_VIEW`, `getLaunchIntentForPackage`,
+  `AlarmClock.ACTION_SET_ALARM`, calendar edit/share/map Intents — no shell,
+  no root. `web_fetch` resolves the host and rejects loopback/private/
+  link-local/CGNAT targets on every redirect; `get_device_status` is read-only.
 - Accessibility: a separate optional module. The service only retrieves
   window content (`canRetrieveWindowContent`; no gestures, no key events),
   so screen reading cannot change anything. Acting on the screen is a
@@ -237,7 +252,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 207 JVM) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 215 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
 device: `./gradlew connectedDebugAndroidTest` (9 tests: Room round-trip,
 1→2 migration, activity launch, PackageManager signing metadata, real plugin

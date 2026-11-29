@@ -20,6 +20,9 @@ object ToolTargets {
                 ?.let { runCatching { Uri.parse(it).host }.getOrNull() }
             "open_app" -> DeviceActionValidation.normalizePackage(obj.optString("package"))
             "set_alarm" -> "alarm"
+            "search_web" -> WebQueryValidation.normalizeQuery(obj.optString("query"))
+            "open_maps" -> WebQueryValidation.normalizeQuery(obj.optString("query"))
+            "create_calendar_event" -> "calendar"
             // Screen actions: the grant is tied to THE label/field the user
             // approved, never to the whole screen.
             "screen_tap" -> labelTarget(obj.optString("text"))
@@ -50,6 +53,16 @@ object ToolTargets {
                 val minute = obj.optInt("minute", -1)
                 if (hour in 0..23 && minute in 0..59) "%02d:%02d".format(hour, minute) else null
             }
+            "search_web" -> WebQueryValidation.normalizeQuery(obj.optString("query"))
+            "open_maps" -> WebQueryValidation.normalizeQuery(obj.optString("query"))
+            "web_fetch" -> DeviceActionValidation.normalizeUrl(obj.optString("url"))
+            "create_calendar_event" -> {
+                val title = CalendarValidation.normalizeTitle(obj.optString("title"))
+                val start = obj.optString("start").trim().take(19)
+                if (title == null) null else "$title · $start"
+            }
+            "share_text" -> obj.optString("text").trim()
+                .replace(Regex("\\s+"), " ").take(80).takeIf { it.isNotEmpty() }
             "screen_tap" -> labelTarget(obj.optString("text"))
             "screen_type" -> labelTarget(obj.optString("field")) ?: "any editable field"
             "screen_scroll" -> scrollTarget(obj.optString("direction"))

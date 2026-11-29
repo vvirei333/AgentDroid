@@ -95,7 +95,11 @@ class PlatformCapabilitiesTest {
 
     @Test
     fun `device actions need no platform capability`() {
-        listOf("get_device_info", "list_apps", "open_url", "open_app", "set_alarm").forEach {
+        listOf(
+            "get_device_info", "list_apps", "open_url", "open_app", "set_alarm",
+            "search_web", "web_fetch", "create_calendar_event", "share_text",
+            "open_maps", "get_device_status",
+        ).forEach {
             assertTrue(it, PlatformCapabilities.hasGrant(it, false, caps()))
         }
     }

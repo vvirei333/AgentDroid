@@ -1,8 +1,9 @@
-# Device actions: браузер, приложения, будильник
+# Device & daily actions: браузер, приложения, будильник, календарь, карты
 
-Добавлено в 0.1.2. Модель может действовать на телефоне, но каждое действие
-проходит через диалог подтверждения и (по желанию пользователя) становится
-постоянным разрешением **только для конкретной цели**.
+Базовые действия добавлены в 0.1.2, daily-driver набор — в 0.1.11. Модель
+может действовать на телефоне, но каждое действие проходит через диалог
+подтверждения и (по желанию пользователя) становится постоянным разрешением
+**только для конкретной цели**.
 
 ## Инструменты
 
@@ -12,6 +13,12 @@
 | `list_apps()` | ReadOnly | список запускаемых приложений: label + package (до 150) | — |
 | `open_app(package, label?)` | Sensitive | запуск launcher-activity установленного приложения | package, напр. `com.google.android.youtube` |
 | `set_alarm(hour, minute, label?)` | Sensitive | `AlarmClock.ACTION_SET_ALARM` (SKIP_UI), создаёт будильник в системных часах | `alarm` (один бакет) |
+| `search_web(query)` | Sensitive | открывает поиск DuckDuckGo в браузере; агент **не читает** выдачу | query (до 60 символов) |
+| `web_fetch(url)` | ReadOnly | загружает одну публичную http(s)-страницу и возвращает очищенный текст (до 12k) | — |
+| `create_calendar_event(title, start, duration_minutes?, location?, description?)` | Sensitive | `ACTION_INSERT` в календарь с заполненными полями; пользователь сохраняет сам | `calendar` |
+| `share_text(text, subject?)` | Sensitive | системный share sheet; приложение выбирает и отправляет пользователь | — |
+| `open_maps(query)` | Sensitive | `geo:` в приложении карт, иначе Google Maps в браузере | query |
+| `get_device_status()` | ReadOnly | батарея, зарядка, сеть, экран, медиа-громкость и режим звонка | — |
 
 ## Как устроено разрешение
 
@@ -44,7 +51,10 @@
 
 - `MAIN`/`LAUNCHER` — для `list_apps` и `open_app`;
 - `VIEW` + схемы `http`/`https` — для `open_url`;
-- `SET_ALARM` — для `set_alarm`.
+- `SET_ALARM` — для `set_alarm`;
+- `INSERT` + `vnd.android.cursor.dir/event` — для календаря;
+- `SEND` + `text/plain` — для share sheet;
+- `VIEW` + `geo` — для карт.
 
 ## Будильник: почему нужен `com.android.alarm.permission.SET_ALARM`
 
@@ -57,6 +67,31 @@ Google Clock (`com.google.android.deskclock.HandleSetApiCalls`) требует
 возвращается `{"alarm_set":false,"clock_app_opened":true}`, чтобы она не врала
 о успехе.
 
+## Daily-driver tools (0.1.11)
+
+- **`search_web`** — намеренно только открывает поиск в браузере и возвращает
+  `{"opened":true,...}`. Он не притворяется, что прочитал выдачу: модель
+  обязана сказать пользователю, что браузер открыт. Для чтения конкретной
+  страницы есть `web_fetch`.
+- **`web_fetch`** — SSRF-защита: только http(s), максимум 4 редиректа, каждый
+  хост резолвится и проверяется; loopback, private, link-local, CGNAT и
+  multicast блокируются, URL с логином/паролем тоже. Тело ограничено 1.5 MB,
+  текст — 12k символов, скрипты/стили удаляются. Это read-only инструмент, но
+  он ходит в сеть, поэтому в Conservative требует подтверждения.
+- **Календарь** — принимает локальное `YYYY-MM-DDTHH:mm`, длительность 5–1440
+  минут, открывает системный редактор с title/start/end/timezone. Ничего не
+  сохраняется в обход UI.
+- **Share** — `ACTION_SEND` + chooser, без `SEND_SMS` и без разрешений на
+  контакты; отправителя и получателя выбирает пользователь.
+- **Карты** — `geo:0,0?q=...`; если приложения карт нет, открывается
+  Google Maps в браузере (`fallback_browser=true`).
+- **Статус** — `BatteryManager`, `ConnectivityManager` (normal permission
+  `ACCESS_NETWORK_STATE`), `AudioManager`, `PowerManager`; только чтение.
+
+Новых dangerous-разрешений нет. `search_web`, календарь, share и карты —
+Sensitive и всегда проходят живое подтверждение, если пользователь не выдал
+target-грант на конкретный запрос/календарь.
+
 ## Проверено на устройстве (Redmi 10C, Android 16)
 
 - «set an alarm for 7:45» → диалог → будильник реально создан (системное
@@ -65,6 +100,10 @@ Google Clock (`com.google.android.deskclock.HandleSetApiCalls`) требует
 - «open the youtube app» → `list_apps` → диалог «YouTube
   (com.google.android.youtube)» → «Всегда» → приложение запущено; повторный
   запрос выполняется без диалога (`Allow(viaPersistentGrant=true)` в логе).
+- 0.1.11 smoke на устройстве: `get_device_status` вернул процент батареи и
+  media_percent; `web_fetch("https://example.com")` вернул «Example Domain» и
+  title; календарь открыл редактор с `AgentDroid test`; карты, share sheet и
+  поиск в браузере открылись без ActivityNotFoundException (4/4 intent tests).
 
 ## Ограничения
 

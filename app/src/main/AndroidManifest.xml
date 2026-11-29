@@ -4,13 +4,16 @@
     <!-- Required for talking to the user's chosen AI provider endpoint. -->
     <uses-permission android:name="android.permission.INTERNET" />
 
+    <!-- Read-only connectivity state for get_device_status (normal permission). -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+
     <!--
       Package visibility (Android 11+). Without these every query below returns
       an empty list and the device-action tools look broken:
         - Termux for the optional module;
         - launcher activities (list_apps / open_app);
         - browsers for http/https links (open_url);
-        - the clock app that handles SET_ALARM (set_alarm).
+        - calendar editor, share sheet, maps and the clock app.
     -->
     <queries>
         <package android:name="com.termux" />
@@ -28,6 +31,19 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <!-- Calendar editor, share sheet and maps app for the daily tools. -->
+        <intent>
+            <action android:name="android.intent.action.INSERT" />
+            <data android:mimeType="vnd.android.cursor.dir/event" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:scheme="geo" />
         </intent>
         <!-- Installed plugin APKs declare this bound service (M14 SDK). -->
         <intent>

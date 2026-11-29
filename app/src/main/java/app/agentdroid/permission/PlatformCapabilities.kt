@@ -21,6 +21,12 @@ object PlatformCapabilities {
         "set_alarm",
         "clipboard_read",
         "clipboard_write",
+        "search_web",
+        "web_fetch",
+        "create_calendar_event",
+        "share_text",
+        "open_maps",
+        "get_device_status",
     )
 
     /** The capability switch a tool depends on, or null when it needs none. */

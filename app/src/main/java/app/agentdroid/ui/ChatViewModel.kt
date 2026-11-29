@@ -18,13 +18,19 @@ import app.agentdroid.core.storage.ChatSettings
 import app.agentdroid.core.storage.MessageEntity
 import app.agentdroid.core.storage.Redactor
 import app.agentdroid.core.storage.SessionEntity
-import app.agentdroid.core.tools.GetDeviceInfoTool
 import app.agentdroid.core.tools.ClipboardReadTool
 import app.agentdroid.core.tools.ClipboardWriteTool
+import app.agentdroid.core.tools.CreateCalendarEventTool
+import app.agentdroid.core.tools.GetDeviceInfoTool
+import app.agentdroid.core.tools.GetDeviceStatusTool
 import app.agentdroid.core.tools.ListAppsTool
 import app.agentdroid.core.tools.OpenAppTool
+import app.agentdroid.core.tools.OpenMapsTool
 import app.agentdroid.core.tools.OpenUrlTool
+import app.agentdroid.core.tools.SearchWebTool
 import app.agentdroid.core.tools.SetAlarmTool
+import app.agentdroid.core.tools.ShareTextTool
+import app.agentdroid.core.tools.WebFetchTool
 import app.agentdroid.core.tools.ToolTargets
 import app.agentdroid.core.storage.AuditLog
 import app.agentdroid.core.tools.ToolRegistry
@@ -241,6 +247,12 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             ListAppsTool(context),
             ClipboardWriteTool(context),
             ClipboardReadTool(context),
+            SearchWebTool(context),
+            WebFetchTool(),
+            CreateCalendarEventTool(context),
+            ShareTextTool(context),
+            OpenMapsTool(context),
+            GetDeviceStatusTool(context),
         )
         try {
             val providerClass = Class.forName("app.agentdroid.tools.fs.FsToolsProvider")

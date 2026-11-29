@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-29 (v0.1.10 собрана; M13/M13.5/M14 закрыты). Прочитай это, потом docs/ARCHITECTURE.md, docs/COMPATIBILITY.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-30 (v0.1.11 собрана; M13/M13.5/M14/M15 закрыты). Прочитай это, потом docs/ARCHITECTURE.md, docs/COMPATIBILITY.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -11,8 +11,13 @@
 
 - Локальный репо: `F:\My Projects\AgentDroid` (Windows, Git Bash)
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
-- Последний опубликованный релиз: **v0.1.7** (2026-11-29), APK —
-  `dist/AgentDroid-0.1.7.apk`, ноты — `docs/RELEASE_0.1.7.md`.
+- **v0.1.11** (versionCode 12) — текущая сборка: daily-driver tools
+  (`search_web`, `web_fetch`, `create_calendar_event`, `share_text`,
+  `open_maps`, `get_device_status`), 215 JVM + 9 instrumented. APK —
+  `dist/AgentDroid-0.1.11.apk`, ноты — `docs/RELEASE_0.1.11.md`,
+  SHA-256 — `784A367E4FEADBE2A520AFAEBA9357CEFA4340505C7E70CA185BB33E2D7EE823`,
+  размер `8,256,757` байт. Тег/релиз — после публикации.
+- Предыдущий опубликованный: **v0.1.10** (тег `v0.1.10`, Plugin SDK).
 - **v0.1.8** (versionCode 9) опубликована 2026-11-29: `dist/AgentDroid-0.1.8.apk`,
   ноты — `docs/RELEASE_0.1.8.md`, отчёт — `docs/M12_REPORT.md`. Это
   Material 3 проход по UI + настройки темы; тесты 120/120 и Rust 23/23.
@@ -20,11 +25,11 @@
   SHA-256 APK — `05786123D5A4F1E2258BAAA1D911EC5F5F824443AE688E54AD5342A0EA62E62D`.
   История и теги опубликованного: `CHANGELOG.md`,
   `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`, `v0.1.7`, `v0.1.8`.
-- main: M13 закрыт, M13.5 API v1 заморожен, M14 Plugin SDK v1 готов. Собран
-  `0.1.10` (versionCode 11): discovery, bound AIDL service, исполнение
-  инструментов, signer-pinning, Settings UI, sample `:samples:plugin-echo`.
-  207 JVM-тестов, 9 instrumented на Redmi 10C; APK — `app/build/outputs/apk/release/`.
-  Следующий шаг — публикация 0.1.10 и M7 (DeX/desktop).
+- main: M13/M13.5/M14/M15 закрыты. M15 — daily-driver tools: браузерный
+  поиск, SSRF-safe чтение публичной страницы, календарь, share sheet, карты,
+  read-only статус устройства. 215 JVM-тестов, 9 instrumented на Redmi 10C;
+  release APK — `app/build/outputs/apk/release/app-release.apk`.
+  Следующий шаг — публикация 0.1.11 и M7 (DeX/desktop).
 - **Лицензия: Apache-2.0** (`LICENSE`, `NOTICE`, аудит зависимостей —
   `docs/THIRD_PARTY_LICENSES.md`).
 - Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)
@@ -66,6 +71,7 @@
 | M13 | Стабилизация: Apache-2.0, аудит зависимостей, матрица совместимости, API28-тесты, CI | ✅ лицензия, COMPATIBILITY, 31 API28-тест, Room singleton, instrumented 5/5, CI с эмулятором, release-подпись, Room-миграции 1→2 + schema export |
 | M13.5 | Заморозка tool/plugin API: `ToolSpec` v1, манифест v1 + кодек, host-side извлечение target, APK-подпись как корень доверия | ✅ API v1, манифест, loader и AIDL-контракт покрыты тестами |
 | M14 | Plugin SDK: загрузчик, discovery, bound service, trust UI, примеры | ✅ E2E на Redmi: sample `echo_say` через Binder, enable/disable, signer change, tool в Trust; 207 JVM + 9 instrumented |
+| M15 | Daily-driver tools: `search_web`, `web_fetch`, `create_calendar_event`, `share_text`, `open_maps`, `get_device_status` | ✅ smoke на Redmi: статус, example.com, календарь, карты, share, поиск; 215 JVM + 9 instrumented |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
 

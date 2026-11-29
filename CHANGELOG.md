@@ -4,6 +4,37 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
+## [0.1.11] — 2026-11-30
+
+### Added
+
+- Daily-driver tools: `search_web` (opens DuckDuckGo, or Yandex for a Russian
+  system locale; never pretends to read the results), SSRF-safe `web_fetch`
+  for one public page, `create_calendar_event` through the system editor,
+  `share_text` through the system chooser, `open_maps` with a browser
+  fallback, and read-only `get_device_status` (battery, network, screen,
+  media volume, ringer mode). All appear in the Trust list; Sensitive actions
+  keep live confirmation and scoped targets.
+- `ACCESS_NETWORK_STATE` (normal permission) and package-visibility queries
+  for the calendar editor, share sheet and maps.
+
+### Tests
+
+- Kotlin **215/215** JVM (app 165, core:model 8, fs 13, termux 16,
+  accessibility 13), 0 failures; Android 16 device **9/9** instrumented.
+- Temporary device smoke (removed after the run) **6/6**: status returned
+  battery/media values, `web_fetch` read "Example Domain" from example.com,
+  the calendar editor opened with a test title, and maps/share/search opened
+  without an ActivityNotFoundException.
+
+### Security
+
+- `web_fetch` accepts http(s) only, rejects embedded credentials, resolves and
+  checks every redirect, and blocks loopback/private/link-local/CGNAT/
+  multicast/0.0.0.0/8/broadcast addresses. Body capped at 1.5 MB and output at
+  12k characters. Calendar/share/maps use system Intents; no SMS, contacts or
+  silent-send permissions were added.
+
 ## [0.1.10] — 2026-11-29
 
 ### Added
