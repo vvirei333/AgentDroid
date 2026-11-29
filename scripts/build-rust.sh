@@ -24,9 +24,14 @@ esac
 
 echo "==> Generating Kotlin bindings ($HOST_LIB)"
 rm -rf bindings
+mkdir -p bindings
+pwd
+ls -l "target/release/$HOST_LIB"
 cargo run --bin uniffi-bindgen -- generate \
-  --library "target/release/$HOST_LIB" \
-  --language kotlin --out-dir ./bindings --no-format
+  --library "$PWD/target/release/$HOST_LIB" \
+  --language kotlin --out-dir "$PWD/bindings" --no-format
+echo "bindgen exit=$?"
+find "$PWD/bindings" -maxdepth 4 -print | sort
 
 echo "==> Copying bindings into app"
 find bindings -maxdepth 3 -type f | sort
