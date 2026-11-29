@@ -16,7 +16,10 @@
   `open_maps`, `get_device_status`), 215 JVM + 9 instrumented. APK —
   `dist/AgentDroid-0.1.11.apk`, ноты — `docs/RELEASE_0.1.11.md`,
   SHA-256 — `784A367E4FEADBE2A520AFAEBA9357CEFA4340505C7E70CA185BB33E2D7EE823`,
-  размер `8,256,757` байт. Тег/релиз — после публикации.
+  размер `8,256,757` байт. Опубликован 2026-11-30:
+  https://github.com/vvirei333/AgentDroid/releases/tag/v0.1.11; CI
+  [46318054181](https://github.com/vvirei333/AgentDroid/actions/runs/46318054181)
+  — 215 JVM и 9/9 instrumented на API 35.
 - Предыдущий опубликованный: **v0.1.10** (тег `v0.1.10`, Plugin SDK).
 - **v0.1.8** (versionCode 9) опубликована 2026-11-29: `dist/AgentDroid-0.1.8.apk`,
   ноты — `docs/RELEASE_0.1.8.md`, отчёт — `docs/M12_REPORT.md`. Это
@@ -28,8 +31,8 @@
 - main: M13/M13.5/M14/M15 закрыты. M15 — daily-driver tools: браузерный
   поиск, SSRF-safe чтение публичной страницы, календарь, share sheet, карты,
   read-only статус устройства. 215 JVM-тестов, 9 instrumented на Redmi 10C;
-  release APK — `app/build/outputs/apk/release/app-release.apk`.
-  Следующий шаг — публикация 0.1.11 и M7 (DeX/desktop).
+  release APK — `app/build/outputs/apk/release/app-release.apk`, 0.1.11
+  опубликована. Следующий шаг — M7 (DeX/desktop) и новые daily-driver сценарии.
 - **Лицензия: Apache-2.0** (`LICENSE`, `NOTICE`, аудит зависимостей —
   `docs/THIRD_PARTY_LICENSES.md`).
 - Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)

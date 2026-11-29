@@ -22,6 +22,8 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
 - Kotlin **215/215** JVM (app 165, core:model 8, fs 13, termux 16,
   accessibility 13), 0 failures; Android 16 device **9/9** instrumented.
+- CI [46318054181](https://github.com/vvirei333/AgentDroid/actions/runs/46318054181):
+  215 JVM and 9/9 instrumented on the API 35 emulator; signed release APK verified.
 - Temporary device smoke (removed after the run) **6/6**: status returned
   battery/media values, `web_fetch` read "Example Domain" from example.com,
   the calendar editor opened with a test title, and maps/share/search opened

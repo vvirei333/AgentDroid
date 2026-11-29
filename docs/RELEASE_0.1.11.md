@@ -51,6 +51,8 @@ unless the user explicitly grants a target (a query, or `calendar`).
 - JVM: **215/215** tests (app 165, core:model 8, fs 13, termux 16,
   accessibility 13), 0 failures.
 - Instrumented on Redmi 10C (Android 16 / SDK 36): **9/9** existing tests.
+- CI [46318054181](https://github.com/vvirei333/AgentDroid/actions/runs/46318054181):
+  215 JVM and 9/9 instrumented on the API 35 emulator; release APK signature verified.
 - Temporary device smoke (removed after the run): **6/6** —
   `get_device_status` returned a battery percent and media percent;
   `web_fetch("https://example.com")` returned "Example Domain"; calendar
