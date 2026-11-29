@@ -20,7 +20,7 @@ import org.robolectric.RobolectricTestRunner
  * grants survive restarts but stay scoped per tool.
  */
 @RunWith(RobolectricTestRunner::class)
-class PermissionManagerTest {
+open class PermissionManagerTest {
 
     private lateinit var pm: PermissionManager
     private val context: Context = ApplicationProvider.getApplicationContext()

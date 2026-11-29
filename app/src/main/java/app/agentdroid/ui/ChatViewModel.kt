@@ -5,7 +5,6 @@ import android.content.Context
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
-import androidx.room.Room
 import app.agentdroid.core.ffi.FfiChatClient
 import app.agentdroid.core.ffi.ToolHost
 import app.agentdroid.core.ffi.toFfiHistory
@@ -87,9 +86,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     init { AppLog.init(application) }
 
-    private val db = Room.databaseBuilder(application, ChatDatabase::class.java, ChatDatabase.NAME)
-        .fallbackToDestructiveMigration()
-        .build()
+    private val db = ChatDatabase.get(application)
     private val settings = ChatSettings(application)
     private val secrets = ApiSecretStore(application)
     private val permissions = PermissionManager.get(application)

@@ -7,6 +7,8 @@ import androidx.room.Entity
 import androidx.room.Insert
 import androidx.room.PrimaryKey
 import androidx.room.Query
+import android.content.Context
+import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.Update
 import kotlinx.coroutines.flow.Flow
@@ -90,5 +92,25 @@ abstract class ChatDatabase : RoomDatabase() {
 
     companion object {
         const val NAME = "agentdroid.db"
+
+        @Volatile
+        private var instance: ChatDatabase? = null
+
+        /**
+         * Process-wide instance. Multiple Room builders on the same file used to
+         * open extra connections (and the Activity screen leaked one per visit).
+         */
+        fun get(context: Context): ChatDatabase = instance ?: synchronized(this) {
+            instance ?: Room.databaseBuilder(
+                context.applicationContext,
+                ChatDatabase::class.java,
+                NAME,
+            )
+                // Version 2 has no migration yet; losing a local audit trail is
+                // preferable to crashing on upgrade. Revisit before 1.0.
+                .fallbackToDestructiveMigration()
+                .build()
+                .also { instance = it }
+        }
     }
 }

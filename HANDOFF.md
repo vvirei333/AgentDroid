@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-29 (v0.1.8 собрана и проверена, публикация — по команде). Прочитай это, потом docs/ARCHITECTURE.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-29 (v0.1.8 опубликована; в работе M13 — стабилизация, Apache-2.0). Прочитай это, потом docs/ARCHITECTURE.md, docs/COMPATIBILITY.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -19,8 +19,11 @@
   Тег `v0.1.8`, релиз: https://github.com/vvirei333/AgentDroid/releases/tag/v0.1.8,
   SHA-256 APK — `05786123D5A4F1E2258BAAA1D911EC5F5F824443AE688E54AD5342A0EA62E62D`.
   История и теги опубликованного: `CHANGELOG.md`,
-  `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`, `v0.1.7`.
-- main: последний коммит — полировка Trust-экрана (см. `git log --oneline`).
+  `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`, `v0.1.7`, `v0.1.8`.
+- main: v0.1.8 опубликована, дальше — M13 (лицензия Apache-2.0, матрица
+  совместимости, техдолг); см. `git log --oneline`.
+- **Лицензия: Apache-2.0** (`LICENSE`, `NOTICE`, аудит зависимостей —
+  `docs/THIRD_PARTY_LICENSES.md`).
 - Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)
   и **v0.1.5** (действия на экране: `screen_tap`, `screen_type`,
   `screen_scroll`; отдельный тумблер, подтверждение на каждую подпись,
@@ -56,8 +59,9 @@
 | M10 | Файлы: `fs_delete` / `fs_rename` / `fs_mkdir` + относительные подпути, удаление — Sensitive по пути | ✅ E2E: папка `probe`, `notes.txt` («hi»), переименование, удаление |
 | M11 | Файлы-2: `fs_copy`, `fs_move` (Sensitive, без «Всегда»), `fs_tree`; буфер обмена `clipboard_write` / `clipboard_read` | ✅ E2E: hello.txt→hello2.txt=9 байт, move в moved.txt, tree, Hello42 записан и прочитан |
 | M9 | Действия на экране: `screen_tap` / `screen_type` / `screen_scroll`, второй тумблер, грант на подпись | ✅ E2E: тап по «Settings», ввод `hello`, скролл, «Всегда» → отзыв гранта |
-| M13 | Plugin SDK | ❌ НЕ НАЧАТ |
 | M12 | Material 3 UI: TopAppBar, ListItem, ModalBottomSheet, segmented buttons, цветовые роли, тема System/Light/Dark + Material You | ✅ E2E: светлая/тёмная тема, все 3 вкладки, шторка сессий, диалоги; скриншоты 72–78 |
+| M13 | Стабилизация: Apache-2.0, аудит зависимостей, матрица совместимости, API28-тесты, техдолг | 🟡 В РАБОТЕ: лицензия + COMPATIBILITY + 31 API28-тест + Room singleton; остальное — ниже |
+| M14 | Plugin SDK (после заморозки API) | ❌ НЕ НАЧАТ |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
 

@@ -1,0 +1,82 @@
+# Compatibility matrix
+
+Status: 2026-11-29, after 0.1.8. This file records only what was actually run —
+no "should work" rows. Add a row only with a build, a device/emulator name and a
+result.
+
+## Verified
+
+| OS | Device | Build / method | Result |
+|---|---|---|---|
+| Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | 0.1.7–0.1.8 release APK, manual | Pass: chat, streaming, tools, permission dialogs, SAF, accessibility, Termux, audit, all three tabs, light/dark/dynamic themes, keyboard insets |
+| Android 9 (API 28) | Robolectric 4.14.1, x86_64 | `:app:testDebugUnitTest --tests "*Api28Test"` | Pass: 31/31 tests (storage 8, permission 12, trust presets 11) |
+
+## Not verified yet
+
+| OS | Target | Why not |
+|---|---|---|
+| Android 8.0–8.1 (26–27) | minSdk floor | no device or emulator image on the build machine |
+| Android 10–15 (29–35) | runtime permissions, scoped storage, clipboard restrictions | no devices in hand |
+| Samsung One UI, Pixel, other OEMs | accessibility service persistence, SAF providers | only Xiaomi hardware available |
+| Emulator sweep | API 26/28/30/33/35 | x86_64 emulator refuses to start: "Android Emulator hypervisor driver is not installed" (AEHD/WHPX missing on the build host) |
+
+The emulator gap is an environment limitation, not an app bug. On a host with
+AEHD or WHPX installed, `scripts/compat-matrix.ps1` (planned) will boot each
+image, install the release APK and run the smoke checklist below.
+
+## Per-OS code paths that need coverage
+
+| Area | Android version guard | What can break |
+|---|---|---|
+| Dynamic color | S+ (`Build.VERSION.SDK_INT >= 31`) | palette fallback, contrast of tonal badges |
+| Material You toggle | S+ only | switch hidden on older versions; no crash |
+| Edge-to-edge / system bars | `WindowCompat` backport | light status-bar icons on API 26–29 |
+| IME insets | `WindowInsets.ime`, `consumeWindowInsets` | input bar hidden behind keyboard |
+| SAF tree grants | all supported | Downloads vs Drive providers return different URIs |
+| MediaStore writes | Q+ scoped storage vs legacy | `downloads_create` on API 26–28 |
+| Clipboard | 29+ foreground-only access | `clipboard_read` denied in background |
+| Accessibility service | all supported | OEMs kill/limit the service; MIUI autostart |
+| Termux integration | all supported | Termux from F-Droid vs Play, different UID/socket |
+| Foreground service | 26+ notification channel, 34+ type | agent run stops when screen sleeps |
+
+## Manual smoke checklist (per device)
+
+1. Fresh install → first launch shows welcome, no crash.
+2. Settings: save key/provider, test connection, switch EN/RU.
+3. Theme: System / Light / Dark, Material You on/off; status-bar icons stay
+   visible in every combination; choice survives a cold start.
+4. Chat: streaming reply, stop button, new chat, rename/delete, sessions sheet.
+5. Tool call with ASK policy → permission dialog → Deny, then Allow once,
+   then Always; audit tab reflects each decision.
+6. SAF: grant a folder, `fs_list`/`fs_read`/`fs_create`, copy/move, tree.
+7. Accessibility: enable service, read screen; disable → tool fails closed.
+8. Termux (if installed): run allowlisted command; without Termux the tool
+   reports "not installed" instead of crashing.
+9. Keyboard: focus input, rotate, close keyboard — no gap, no hidden field.
+10. Background: send a long request, press Home, return — stream state is sane.
+
+## Known platform risks (to test, not fixed yet)
+
+- **MIUI/HyperOS** may block autostart and kill the accessibility service after
+  a reboot; the app reports the service as off instead of silently failing.
+- **SAF providers**: some file managers return virtual documents without
+  `openDocument` support; `fs_*` must surface a readable error.
+- **Android 10+ clipboard**: reads only work while the app has focus.
+- **Termux**: RUN_COMMAND permission and `com.termux` package must be present;
+  the allowlist is enforced on our side regardless.
+- **Doze**: long agent runs need the foreground service; verify it survives
+  screen-off on OEM builds.
+
+## Reproduce
+
+```powershell
+# logic-level API 28 coverage (no device needed)
+./gradlew.bat :app:testDebugUnitTest --tests "*Api28Test"
+
+# full JVM suite
+./gradlew.bat testDebugUnitTest
+
+# physical device smoke
+adb install -r dist/AgentDroid-0.1.8.apk
+adb shell am start -n app.agentdroid/.MainActivity
+```

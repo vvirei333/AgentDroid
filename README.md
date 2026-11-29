@@ -1,14 +1,18 @@
 # AgentDroid
 
+[![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+
 Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a
 client / orchestrator. No backend, no accounts, no telemetry.
 
-**Status: M1–M8 shipped, v0.1.3 released.** Verified on-device (Redmi 10C,
+**Status: M1–M12 shipped, v0.1.8 released.** Verified on-device (Redmi 10C,
 Android 16 / SDK 36): streaming chat → agent loop with tool calling → permission
 manager with scoped persistent grants → Trust Screen → SAF + MediaStore file
-tools → allowlisted Termux → device actions (browser, app launch, alarms) →
-accessibility screen reading → audit log → multi-session chat → EN/RU interface.
+tools (including copy/move/tree and clipboard) → allowlisted Termux → device
+actions (browser, app launch, alarms) → accessibility screen reading and
+screen actions → audit log → multi-session chat → EN/RU interface →
+Material 3 UI with System/Light/Dark and Material You.
 
 ## Core principles
 
@@ -51,6 +55,7 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | M10 | File management (`fs_delete`, `fs_rename`, `fs_mkdir`), relative subpaths, per-path delete grants | [docs/M10_REPORT.md](docs/M10_REPORT.md) |
 | M11 | Copy/move (`fs_copy`, `fs_move`), folder tree (`fs_tree`), clipboard read/write | [docs/M11_REPORT.md](docs/M11_REPORT.md) |
 | M12 | Material 3 UI pass: app bars, lists, sheets, dialogs, color roles, theme + Material You settings | [docs/M12_REPORT.md](docs/M12_REPORT.md) |
+| M13 | Stabilization: Apache-2.0 license + dependency audit, compatibility matrix, API 28 tests, tech debt | [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) |
 
 ## What it looks like
 
@@ -185,7 +190,8 @@ rust/
   agent-core/        ContextComposer (history budgeting)
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
-docs/                ARCHITECTURE, M1–M12 reports, TECH_DEBT, release notes, screenshots
+docs/                ARCHITECTURE, M1–M12 reports, compatibility, licenses,
+                     TECH_DEBT, release notes, screenshots
 dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
 ```
@@ -231,13 +237,16 @@ installing by hand, not acceptable for a store submission. Full history:
 ## Roadmap (remaining)
 
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
-- [x] M8: Accessibility module (screen-to-XML) — shipped, read-only
-- [ ] M8.1: act on the screen (tap / type) — Critical risk, confirmation per action
-- [ ] M13: Plugin SDK — stabilize internal Plugin API, docs, samples
+- [ ] M13: stabilization — compatibility matrix, instrumented tests, tech debt
+- [ ] M13.5: freeze the tool/plugin API (versioned `ToolSpec`, manifest, signing)
+- [ ] M14: Plugin SDK — samples, docs, sandbox rules
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)
 - [ ] CI (GitHub Actions): Rust tests + Android build + unit tests
 
 ## License
 
-TBD (MIT / Apache-2.0)
+Licensed under the [Apache License 2.0](LICENSE). Copyright 2026 vvirei333.
+See [NOTICE](NOTICE) for attributions and
+[docs/THIRD_PARTY_LICENSES.md](docs/THIRD_PARTY_LICENSES.md) for the
+dependency license audit.

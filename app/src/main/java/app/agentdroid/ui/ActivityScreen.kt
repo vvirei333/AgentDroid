@@ -1,6 +1,5 @@
 package app.agentdroid.ui
 
-import android.app.Application
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,7 +29,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
-import androidx.room.Room
 import app.agentdroid.core.storage.ChatDatabase
 import app.agentdroid.ui.i18n.LocalStrings
 import app.agentdroid.ui.i18n.Strings
@@ -49,13 +47,7 @@ import java.util.Locale
 @Composable
 fun ActivityScreen() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val db = remember {
-        Room.databaseBuilder(
-            context.applicationContext as Application,
-            ChatDatabase::class.java,
-            ChatDatabase.NAME,
-        ).build()
-    }
+    val db = remember { ChatDatabase.get(context) }
     val events by remember { db.auditDao().recent() }.collectAsState(initial = emptyList())
     val s = LocalStrings.current
 

@@ -1,0 +1,17 @@
+AgentDroid
+Copyright 2026 vvirei333
+
+This product includes software developed by the AgentDroid project.
+
+Third-party components:
+
+- AndroidX / Jetpack Compose, Material Components, Kotlin, kotlinx.coroutines,
+  JNA, Robolectric and JUnit are distributed under their respective licenses
+  (Apache License 2.0, MIT and EPL 1.0). See docs/THIRD_PARTY_LICENSES.md.
+- uniffi-rs 0.29.5 is licensed under MPL-2.0 and is used unmodified.
+  Source: https://github.com/mozilla/uniffi-rs
+- Rust crates pinned in rust/Cargo.lock are licensed under MIT, Apache-2.0,
+  MPL-2.0, Unicode-3.0, ISC, BSD-3-Clause, Zlib or CDLA-Permissive-2.0.
+  The full audit is in docs/THIRD_PARTY_LICENSES.md.
+
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0

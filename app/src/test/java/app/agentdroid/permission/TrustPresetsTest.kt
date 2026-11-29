@@ -21,7 +21,7 @@ import org.robolectric.RobolectricTestRunner
  * - Directory access is per-tree; revoking one tree never revokes another.
  */
 @RunWith(RobolectricTestRunner::class)
-class TrustPresetsTest {
+open class TrustPresetsTest {
 
     private val context: Context = ApplicationProvider.getApplicationContext()
 

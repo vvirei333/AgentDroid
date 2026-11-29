@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
-class ChatDatabaseTest {
+open class ChatDatabaseTest {
 
     private lateinit var db: ChatDatabase
 

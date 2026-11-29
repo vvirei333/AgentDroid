@@ -4,6 +4,22 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
+## [Unreleased]
+
+### Added
+
+- Apache-2.0 licensing: `LICENSE`, `NOTICE`, README license section,
+  `docs/THIRD_PARTY_LICENSES.md` (Rust + Android dependency audit).
+- `docs/COMPATIBILITY.md`: verified matrix, manual smoke checklist and known
+  platform risks.
+- API 28 compatibility tests (31) running the storage and permission suites
+  under Robolectric Android 9. Full JVM suite is now 151 tests.
+
+### Changed
+
+- One process-wide `ChatDatabase` instead of a second Room instance opened (and
+  leaked) by the audit screen on every visit.
+
 ## [0.1.8] — 2026-11-29
 
 ### Changed
