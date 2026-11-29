@@ -4,7 +4,7 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
-## [0.1.6] — unreleased (built and device-verified, not published yet)
+## [0.1.6] — 2026-11-29
 
 ### Added
 
