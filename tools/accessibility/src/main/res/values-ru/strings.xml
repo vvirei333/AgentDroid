@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Shown in the Android accessibility list; follows the SYSTEM locale. -->
+    <string name="accessibility_service_label">Чтение экрана AgentDroid</string>
+    <string name="accessibility_service_description">Позволяет агенту читать содержимое экрана как текст. Только чтение: без нажатий и ввода текста, поля паролей не читаются.</string>
+</resources>

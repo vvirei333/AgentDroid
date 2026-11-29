@@ -1,6 +1,8 @@
 package app.agentdroid.permission
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -55,6 +57,19 @@ class PlatformCapabilitiesTest {
         // did not know, silently auto-allowing new tools under a persistent grant.
         assertFalse(PlatformCapabilities.hasGrant("future_tool", true, caps("termux_enabled")))
         assertFalse(PlatformCapabilities.hasGrant("", true, caps("downloads_mediastore")))
+    }
+
+    @Test
+    fun `capability mapping matches the gated tools`() {
+        // The Trust screen shows a warning from this mapping; it must agree
+        // with hasGrant or the UI would promise a tool that cannot run.
+        assertEquals("downloads_mediastore", PlatformCapabilities.capabilityFor("downloads_create"))
+        assertEquals("termux_enabled", PlatformCapabilities.capabilityFor("termux_status"))
+        assertEquals("termux_enabled", PlatformCapabilities.capabilityFor("termux_run"))
+        assertEquals("accessibility_enabled", PlatformCapabilities.capabilityFor("read_screen"))
+        assertNull(PlatformCapabilities.capabilityFor("fs_read"))
+        assertNull(PlatformCapabilities.capabilityFor("open_url"))
+        assertNull(PlatformCapabilities.capabilityFor("future_tool"))
     }
 
     @Test

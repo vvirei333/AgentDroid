@@ -4,6 +4,31 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
+## [0.1.4] — unreleased (built and device-verified, not published yet)
+
+### Added
+
+- Trust Screen shows the live state of the Android accessibility service
+  ("Android service: on/off") under the screen-reading switch, polled every 2 s
+  so the user sees the effect of returning from Android settings.
+- Trust Screen marks every tool whose platform capability is off with a red
+  "capability is off — this tool will refuse" line, so a persistent grant never
+  looks like it works when it cannot.
+- The accessibility service label and description are localized for a Russian
+  system locale (`values-ru`); other locales fall back to English.
+
+### Changed
+
+- `PlatformCapabilities.capabilityFor()` is the single source of truth for
+  "tool → capability", shared by ToolHost gating and the Trust UI, with a unit
+  test that keeps the two in agreement.
+- The audit log renders `platform capability off: '<tool>'` in the UI language
+  instead of raw English.
+
+### Tests
+
+- Kotlin: 87/87 (one new test for the capability mapping).
+
 ## [0.1.3] — 2026-11-29
 
 `versionCode 4` · `versionName 0.1.3` · APK `AgentDroid-0.1.3.apk` (debug-signed)

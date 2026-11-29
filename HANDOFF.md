@@ -14,7 +14,10 @@
 - Релиз: **v0.1.3** собран и проверен на устройстве (2026-11-29), APK —
   `dist/AgentDroid-0.1.3.apk`, релиз-ноты — `docs/RELEASE_0.1.3.md`, история —
   `CHANGELOG.md`. Теги: `v0.1.0`, `v0.1.2`, `v0.1.3`.
-- main: последний коммит — M8 + security-долги (см. `git log --oneline`).
+- main: последний коммит — полировка Trust-экрана (см. `git log --oneline`).
+- В дереве после 0.1.3: **0.1.4** (versionCode 5, полировка Trust: живой статус
+  службы доступности, предупреждения у инструментов с выключенной
+  возможностью, RU-лейбл службы) — собрана и проверена, ждёт команды на публикацию.
 - Пользователь: русскоязычный, общается неформально ("бро"), хочет честные
   отчёты (что сделано/что нет), фикс архитектурных блокеров ДО воркараундов,
   отчёт по каждому milestone (implementation/tests/E2E evidence/limitations/debt)
@@ -154,7 +157,7 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 ./gradlew assembleDebug -Pagentdroid.fs=false   # проверка модульности
 ```
 
-Тесты: Kotlin 86/86 (app 58, fs 4, termux 16, accessibility 8), Rust 23/23.
+Тесты: Kotlin 87/87 (app 59, fs 4, termux 16, accessibility 8), Rust 23/23.
 
 ## 6a. Как собрать релиз 0.1.x (проверенный порядок)
 

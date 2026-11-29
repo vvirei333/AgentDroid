@@ -19,14 +19,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import app.agentdroid.core.model.RiskLevel
 import app.agentdroid.core.model.Tool
 import app.agentdroid.permission.Grant
 import app.agentdroid.permission.PermissionManager
+import app.agentdroid.permission.PlatformCapabilities
 import app.agentdroid.permission.Preset
 import app.agentdroid.permission.ToolPolicy
 import app.agentdroid.permission.TrustPresets
@@ -102,6 +105,9 @@ fun TrustSection(knownTools: List<Tool>) {
     Text(s.toolGrants, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
     knownTools.forEach { tool ->
         val policy = remember(revision, tool.name) { permissions.getPolicy(tool.name) }
+        val capability = PlatformCapabilities.capabilityFor(tool.name)
+        val capabilityOn = capability == null ||
+            remember(revision, capability) { permissions.isCapabilityEnabled(capability) }
         Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(tool.name, style = MaterialTheme.typography.bodyMedium)
@@ -110,6 +116,15 @@ fun TrustSection(knownTools: List<Tool>) {
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+                // A grant without its platform capability is a promise the
+                // tool cannot keep: say so where the grant is displayed.
+                if (!capabilityOn && policy.grant != Grant.DENY) {
+                    Text(
+                        s.capabilityOff,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
             }
             TextButton(onClick = {
                 permissions.setPolicy(tool.name, ToolPolicy(nextGrant(policy.grant)))
@@ -210,8 +225,22 @@ fun TrustSection(knownTools: List<Tool>) {
     }
 
     // The app capability only makes the tool usable; the OS service is a
-    // separate, stronger switch owned by Android Settings.
+    // separate, stronger switch owned by Android Settings. Poll it while the
+    // screen is visible: the user may enable it and come straight back.
     if (remember(revision) { permissions.isCapabilityEnabled("accessibility_enabled") }) {
+        val serviceOn by produceState(initialValue = AccessibilityStatus.isServiceEnabled(context)) {
+            while (true) {
+                value = AccessibilityStatus.isServiceEnabled(context)
+                delay(2_000)
+            }
+        }
+        Text(
+            if (serviceOn) s.accessibilityServiceOn else s.accessibilityServiceOff,
+            style = MaterialTheme.typography.labelSmall,
+            color = if (serviceOn) MaterialTheme.colorScheme.onSurfaceVariant
+            else MaterialTheme.colorScheme.error,
+            modifier = Modifier.padding(top = 4.dp),
+        )
         TextButton(onClick = {
             val intent = android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
                 .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)

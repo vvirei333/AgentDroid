@@ -141,6 +141,8 @@ private fun humanDetail(detail: String, s: app.agentdroid.ui.i18n.Strings): Stri
         s.detailGrantedFor(detail.removePrefix("granted persistently for '").removeSuffix("'"))
     detail == "allowed by persistent grant" -> s.detailAllowedPersistent
     detail == "allowed by session grant" -> s.detailAllowedSession
+    detail.startsWith("platform capability off: '") ->
+        s.capabilityOffDetail(detail.substringAfter("off: '").substringBefore("'"))
     detail.startsWith("denied: ") -> s.detailDenied + ": " + detail.removePrefix("denied: ")
     detail.contains("requires confirmation before execution") ||
         detail.contains("always requires confirmation") -> s.confirmationReason(detail)

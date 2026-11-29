@@ -125,6 +125,11 @@ interface Strings {
     val accessibility: String
     val accessibilityDesc: String
     val openAccessibilitySettings: String
+    val accessibilityServiceOn: String
+    val accessibilityServiceOff: String
+    /** Shown under a tool whose platform capability switch is off. */
+    val capabilityOff: String
+    fun capabilityOffDetail(tool: String): String
     val revokeAll: String
     val revokeAllTitle: String
     val revokeAllBody1: String
@@ -280,6 +285,10 @@ object En : Strings {
             "typing, password fields masked. The AgentDroid service must also be " +
             "enabled in Android Accessibility settings."
     override val openAccessibilitySettings = "Open Android Accessibility settings"
+    override val accessibilityServiceOn = "Android service: on"
+    override val accessibilityServiceOff = "Android service: off — the tool will refuse"
+    override val capabilityOff = "Capability is off — this tool will refuse"
+    override fun capabilityOffDetail(tool: String) = "capability off for '$tool'"
     override val revokeAll = "Revoke all trust"
     override val revokeAllTitle = "Revoke all trust"
     override val revokeAllBody1 = "This resets ALL tool grants to \"Confirm each time\","
@@ -447,6 +456,10 @@ object Ru : Strings {
             "нажатий и ввода, поля паролей скрыты. Службу AgentDroid нужно включить " +
             "в настройках доступности Android."
     override val openAccessibilitySettings = "Открыть настройки доступности"
+    override val accessibilityServiceOn = "Служба в Android: включена"
+    override val accessibilityServiceOff = "Служба в Android: выключена — инструмент откажет"
+    override val capabilityOff = "Возможность выключена — инструмент откажет"
+    override fun capabilityOffDetail(tool: String) = "возможность выключена для '$tool'"
     override val revokeAll = "Отозвать все права"
     override val revokeAllTitle = "Отозвать все права"
     override val revokeAllBody1 = "Все права инструментов вернутся к «Спрашивать каждый раз»,"

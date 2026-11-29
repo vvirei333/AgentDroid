@@ -21,6 +21,14 @@ object PlatformCapabilities {
         "set_alarm",
     )
 
+    /** The capability switch a tool depends on, or null when it needs none. */
+    fun capabilityFor(toolName: String): String? = when (toolName) {
+        "downloads_create" -> "downloads_mediastore"
+        "termux_status", "termux_run" -> "termux_enabled"
+        "read_screen" -> "accessibility_enabled"
+        else -> null
+    }
+
     fun hasGrant(
         toolName: String,
         hasTree: Boolean,

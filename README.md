@@ -66,6 +66,10 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 |----------------------|------------------------|-----------------------------|
 | ![a11y](docs/screenshots/51_trust_accessibility.png) | ![perm](docs/screenshots/50_read_screen_permission.png) | ![read](docs/screenshots/49_read_screen_settings.png) |
 
+| Service status: on | Service status: off + tool warnings |
+|--------------------|--------------------------------------|
+| ![on](docs/screenshots/54_trust_a11y_status_on.png) | ![off](docs/screenshots/55_trust_a11y_status_off.png) |
+
 ## Architecture
 
 ```
@@ -163,7 +167,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 86) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 87) and
 `cargo test --workspace` in `rust/` (23).
 
 ## Releases
