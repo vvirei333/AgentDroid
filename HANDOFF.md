@@ -23,7 +23,7 @@
 - main: M13 закрыт, M13.5 API v1 заморожен, M14 Plugin SDK v1 готов. Собран
   `0.1.10` (versionCode 11): discovery, bound AIDL service, исполнение
   инструментов, signer-pinning, Settings UI, sample `:samples:plugin-echo`.
-  204 JVM-теста, 9 instrumented на Redmi 10C; APK — `app/build/outputs/apk/release/`.
+  207 JVM-тестов, 9 instrumented на Redmi 10C; APK — `app/build/outputs/apk/release/`.
   Следующий шаг — публикация 0.1.10 и M7 (DeX/desktop).
 - **Лицензия: Apache-2.0** (`LICENSE`, `NOTICE`, аудит зависимостей —
   `docs/THIRD_PARTY_LICENSES.md`).
@@ -65,7 +65,7 @@
 | M12 | Material 3 UI: TopAppBar, ListItem, ModalBottomSheet, segmented buttons, цветовые роли, тема System/Light/Dark + Material You | ✅ E2E: светлая/тёмная тема, все 3 вкладки, шторка сессий, диалоги; скриншоты 72–78 |
 | M13 | Стабилизация: Apache-2.0, аудит зависимостей, матрица совместимости, API28-тесты, CI | ✅ лицензия, COMPATIBILITY, 31 API28-тест, Room singleton, instrumented 5/5, CI с эмулятором, release-подпись, Room-миграции 1→2 + schema export |
 | M13.5 | Заморозка tool/plugin API: `ToolSpec` v1, манифест v1 + кодек, host-side извлечение target, APK-подпись как корень доверия | ✅ API v1, манифест, loader и AIDL-контракт покрыты тестами |
-| M14 | Plugin SDK: загрузчик, discovery, bound service, trust UI, примеры | ✅ E2E на Redmi: sample `echo_say` через Binder, enable/disable, signer change, tool в Trust; 204 JVM + 9 instrumented |
+| M14 | Plugin SDK: загрузчик, discovery, bound service, trust UI, примеры | ✅ E2E на Redmi: sample `echo_say` через Binder, enable/disable, signer change, tool в Trust; 207 JVM + 9 instrumented |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
 

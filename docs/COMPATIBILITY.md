@@ -9,7 +9,7 @@ result.
 | OS | Device | Build / method | Result |
 |---|---|---|---|
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | 0.1.7–0.1.10 release APK, manual | Pass: chat, streaming, tools, permission dialogs, SAF, accessibility, Termux, audit, all three tabs, light/dark/dynamic themes, keyboard insets, plugin enable/disable and signer confirmation |
-| JVM (host) | Gradle, JDK 17 | `./gradlew testDebugUnitTest` | Pass: 204/204 tests (app 154, core:model 8, fs 13, termux 16, accessibility 13), 0 failures |
+| JVM (host) | Gradle, JDK 17 | `./gradlew testDebugUnitTest` | Pass: 207/207 tests (app 157, core:model 8, fs 13, termux 16, accessibility 13), 0 failures |
 | Android 9 (API 28) | Robolectric 4.14.1, x86_64 | `:app:testDebugUnitTest --tests "*Api28Test"` | Pass: 31/31 tests (storage 8, permission 12, trust presets 11) |
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | `:app:connectedDebugAndroidTest` | Pass: 9/9 instrumented tests (Room round-trip, audit ordering, 1→2 migration, activity launch, PackageManager signer/APK metadata, real plugin bind/IPC, grant/tool construction, changed-signer detection, stale-tool rejection after disable) |
 | Android 15 (API 35) | GitHub Actions emulator (`google_apis`, x86_64) | CI run [46303029306](https://github.com/vvirei333/AgentDroid/actions/runs/46303029306), `connectedDebugAndroidTest` | Pass: 5/5 app instrumented tests (incl. Room 1→2 migration and signer metadata); release APK signed with the release key |

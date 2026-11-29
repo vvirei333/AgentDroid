@@ -237,7 +237,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 204 JVM) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 207 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
 device: `./gradlew connectedDebugAndroidTest` (9 tests: Room round-trip,
 1→2 migration, activity launch, PackageManager signing metadata, real plugin

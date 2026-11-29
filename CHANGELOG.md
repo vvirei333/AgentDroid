@@ -21,7 +21,7 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
 ### Tests
 
-- Kotlin 204/204 JVM (app 154, core:model 8, fs 13, termux 16, accessibility 13),
+- Kotlin 207/207 JVM (app 157, core:model 8, fs 13, termux 16, accessibility 13),
   Rust 23/23, Android 16 device 9/9 instrumented; release APK signed with the
   project release key.
 
@@ -29,6 +29,9 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
 - Settings → Save no longer flashes “Saved” when nothing changed; the button
   stays disabled until the key, endpoint, model, prompt or temperature differs.
+- A failed turn shows a localized, actionable card (connection, Base URL, key,
+  model or rate limit) with an Open Settings action and optional technical
+  details instead of a raw provider error string and an empty bubble.
 
 ## [0.1.9] — 2026-11-29
 

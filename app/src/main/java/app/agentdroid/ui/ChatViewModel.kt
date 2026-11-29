@@ -56,12 +56,15 @@ data class ChatMessage(
 /** Non-error notices that must be shown in the UI language, not as raw codes. */
 enum class ChatNotice { STOPPED }
 
+/** A failed turn. The UI localizes [code]; [detail] is redacted technical text. */
+data class ChatFailure(val code: String, val detail: String)
+
 data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val streaming: Boolean = false,
     val isConfigured: Boolean = false,
-    /** Transient status/errors; never contains secrets (redacted upstream). */
-    val status: String? = null,
+    /** Localized by the UI layer — the ViewModel has no strings. */
+    val failure: ChatFailure? = null,
     /** Localized by the UI layer — the ViewModel has no strings. */
     val notice: ChatNotice? = null,
 )
@@ -149,13 +152,13 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectSession(id: Long) {
         streamJob?.cancel()
-        _uiState.value = _uiState.value.copy(streaming = false, status = null, notice = null)
+        _uiState.value = _uiState.value.copy(streaming = false, failure = null, notice = null)
         _currentSessionId.value = id
     }
 
     fun newSession() {
         streamJob?.cancel()
-        _uiState.value = _uiState.value.copy(streaming = false, status = null, notice = null)
+        _uiState.value = _uiState.value.copy(streaming = false, failure = null, notice = null)
         viewModelScope.launch {
             val now = System.currentTimeMillis()
             // Collapse an empty placeholder instead of stacking new ones. The
@@ -545,7 +548,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             )
             val assistantId = db.messageDao().insert(assistantEntity)
 
-            _uiState.value = _uiState.value.copy(streaming = true, status = null, notice = null)
+            _uiState.value = _uiState.value.copy(streaming = true, failure = null, notice = null)
 
             val history = db.messageDao().forSessionOnce(session.id)
                 .filter { it.id != assistantId }
@@ -554,14 +557,16 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             when (val outcome = client.send(history, trimmed, toolHost)) {
                 is FfiChatClient.SendOutcome.Rejected -> {
                     AppLog.w("ChatViewModel", "send rejected: ${outcome.code} ${outcome.message}")
-                    db.messageDao().insert(
-                        assistantEntity.copy(
-                            id = assistantId,
-                            text = "⚠️ ${outcome.message}",
-                            createdAt = System.currentTimeMillis() + 2,
-                        )
+                    // Remove the empty placeholder: the actionable card below
+                    // the chat is the error surface, not a fake assistant turn.
+                    db.messageDao().delete(assistantEntity.copy(id = assistantId))
+                    _uiState.value = _uiState.value.copy(
+                        streaming = false,
+                        failure = ChatFailure(
+                            outcome.code,
+                            Redactor.redactKeyShaped(outcome.message),
+                        ),
                     )
-                    _uiState.value = _uiState.value.copy(streaming = false)
                 }
                 is FfiChatClient.SendOutcome.Started -> {
                     val deltaCounter = AtomicLong(0)
@@ -569,7 +574,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                         var accumulated = StringBuilder()
                         val toolLines = StringBuilder()
                         var tokens: Long? = null
-                        var failure: FfiChatClient.StreamEvent.Error? = null
+                        var streamFailure: FfiChatClient.StreamEvent.Error? = null
                         outcome.stream.collect { event ->
                             when (event) {
                                 is FfiChatClient.StreamEvent.TextDelta -> {
@@ -586,18 +591,23 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                                 }
                                 is FfiChatClient.StreamEvent.Usage -> tokens = event.totalTokens
                                 is FfiChatClient.StreamEvent.Error -> {
-                                    failure = event
+                                    streamFailure = event
                                     AppLog.e("ChatViewModel", "stream error [${event.code}]: ${event.message}")
                                 }
                                 is FfiChatClient.StreamEvent.Done -> Unit
                             }
                         }
-                        val finalText = accumulated.toString() + toolLines.toString() +
-                            (failure?.let { f -> "\n\n⚠️ [${f.code}] ${f.message}" } ?: "")
-                        updateAssistantMessage(session.id, assistantId, finalText, tokens)
+                        val finalText = accumulated.toString() + toolLines.toString()
+                        if (finalText.isBlank() && streamFailure != null) {
+                            db.messageDao().delete(assistantEntity.copy(id = assistantId))
+                        } else {
+                            updateAssistantMessage(session.id, assistantId, finalText, tokens)
+                        }
                         _uiState.value = _uiState.value.copy(
                             streaming = false,
-                            status = failure?.let { Redactor.redactKeyShaped("[${it.code}] ${it.message}") },
+                            failure = streamFailure?.let { f ->
+                                ChatFailure(f.code, Redactor.redactKeyShaped(f.message))
+                            },
                         )
                     }
                 }
@@ -614,7 +624,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         streamJob = null
         _uiState.value = _uiState.value.copy(
             streaming = false,
-            status = null,
+            failure = null,
             notice = ChatNotice.STOPPED,
         )
     }

@@ -54,6 +54,12 @@ interface Strings {
     val example2: String
     val example3: String
 
+    // Chat failures
+    val errorTitle: String
+    fun errorBody(code: String, detail: String): String
+    val details: String
+    val hideDetails: String
+
     // Sessions sheet
     val sessionsEmpty: String
     val rename: String
@@ -231,6 +237,28 @@ object En : Strings {
     override val example1 = "What device am I running on?"
     override val example2 = "List the files in my granted folder"
     override val example3 = "Create notes.txt with a summary of this chat"
+
+    override val errorTitle = "Couldn't get a response"
+    override fun errorBody(code: String, detail: String): String = when {
+        code == "config" ->
+            "The provider setup is incomplete. Check the Base URL, model and API key in Settings."
+        code == "network" ->
+            "Couldn't reach the provider. Check your connection, VPN and Base URL. " +
+                "If you use a local server, make sure it is running."
+        detail.contains("status 401") || detail.contains("status 403") ->
+            "The provider rejected the API key. Check it in Settings."
+        detail.contains("status 404") ->
+            "The provider couldn't find that model or endpoint. Check the model name and Base URL."
+        detail.contains("status 429") ->
+            "Too many requests. Wait a moment and try again."
+        code == "provider" ->
+            "The provider returned an error. Check the model, key and account balance."
+        code == "internal" -> "The app hit an internal error. Try again."
+        code == "cancelled" -> "The request was cancelled."
+        else -> "The turn failed. Try again."
+    }
+    override val details = "Details"
+    override val hideDetails = "Hide details"
 
     override val sessionsEmpty = "No sessions yet."
     override val rename = "Rename session"
@@ -475,6 +503,28 @@ object Ru : Strings {
     override val example1 = "На каком устройстве я работаю?"
     override val example2 = "Покажи файлы в моей разрешённой папке"
     override val example3 = "Создай notes.txt с кратким содержанием этого чата"
+
+    override val errorTitle = "Не удалось получить ответ"
+    override fun errorBody(code: String, detail: String): String = when {
+        code == "config" ->
+            "Провайдер настроен не полностью. Проверьте Base URL, модель и API-ключ в настройках."
+        code == "network" ->
+            "Не удалось связаться с провайдером. Проверьте интернет, VPN и Base URL. " +
+                "Если используете локальный сервер, убедитесь, что он запущен."
+        detail.contains("status 401") || detail.contains("status 403") ->
+            "Провайдер отклонил API-ключ. Проверьте его в настройках."
+        detail.contains("status 404") ->
+            "Провайдер не нашёл такую модель или адрес. Проверьте название модели и Base URL."
+        detail.contains("status 429") ->
+            "Слишком много запросов. Подождите немного и попробуйте снова."
+        code == "provider" ->
+            "Провайдер вернул ошибку. Проверьте модель, ключ и баланс аккаунта."
+        code == "internal" -> "Внутренняя ошибка приложения. Попробуйте ещё раз."
+        code == "cancelled" -> "Запрос отменён."
+        else -> "Не удалось выполнить запрос. Попробуйте ещё раз."
+    }
+    override val details = "Подробности"
+    override val hideDetails = "Скрыть подробности"
 
     override val sessionsEmpty = "Сессий пока нет."
     override val rename = "Переименовать сессию"
