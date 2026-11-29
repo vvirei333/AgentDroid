@@ -29,6 +29,10 @@
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
         </intent>
+        <!-- Installed plugin APKs declare this bound service (M14 SDK). -->
+        <intent>
+            <action android:name="app.agentdroid.plugin.BIND_TOOL_SERVICE" />
+        </intent>
     </queries>
 
     <!--

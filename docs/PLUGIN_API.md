@@ -172,6 +172,9 @@ host at a different field (`PluginTargetExtractor`):
 
 ## Execution boundary (M14, not shipped)
 
+- The plugin declares a service with action
+  `app.agentdroid.plugin.BIND_TOOL_SERVICE`; the host adds that action to its
+  package-visibility `<queries>` so installed plugins are visible on Android 11+.
 - The host sends `(callId, toolName, argumentsJson)` over a bound service to
   the plugin process; the plugin returns `(json, isError)` only.
 - Tool code never receives the API key, chat history, permission state, or file

@@ -13,7 +13,7 @@ class PluginReadException(message: String, cause: Throwable? = null) : Exception
 /** Reads the manifest asset from an APK without loading any plugin code. */
 object ApkManifestReader {
 
-    const val ASSET_PATH = "assets/agentdroid-plugin.json"
+    const val ASSET_PATH = PluginProtocol.MANIFEST_ASSET
     const val MAX_BYTES = ToolApi.MAX_MANIFEST_LENGTH
 
     fun read(apkPath: String): String {
