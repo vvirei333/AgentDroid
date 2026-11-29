@@ -215,8 +215,10 @@ REPORT) остаются на русском. Заметки пишем без �
 файл целиком идёт в `gh release create --notes-file`.
 ```
 
-Подпись — debug keystore (`signingConfig = debug`). Для магазина нужен
-настоящий release key, см. TECH_DEBT #28.
+Подпись — release keystore из `keystore.properties` (git-ignored), fallback на
+debug key только если файла нет. Ключ и пароли: `F:\My Projects\AgentDroid-keys\`
+(+ копия в `C:\Users\Admin\Documents\AgentDroid-keys-backup\`), CI — secrets
+`ANDROID_KEYSTORE_*`. Подробности: `docs/RELEASE_SIGNING.md`.
 
 ## 7. Тестирование на устройстве (E2E через adb)
 - Скриншоты: `adb shell screencap -p /sdcard/x.png` + `adb pull` — PowerShell
@@ -257,7 +259,7 @@ REPORT) остаются на русском. Заметки пишем без �
 
 ## 9. Техдолг (полный список: docs/TECH_DEBT.md)
 - Токен-бюджетинг контекста (сейчас по числу сообщений)
-- Debug-signed release APK (для релиза в Play нужен release key) — TECH_DEBT #28
+- ~~Debug-signed release APK~~ — закрыто: release key + GitHub secrets, см. `docs/RELEASE_SIGNING.md`
 - Релизную сборку проверять на устройстве (R8-регрессии) — TECH_DEBT #29
 - fallbackToDestructiveMigration в Room
 - CompatProfile авто-детекция (сейчас LENIENT → OpenAI без usage)

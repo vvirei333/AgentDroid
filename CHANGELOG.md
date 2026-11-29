@@ -18,6 +18,10 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
   tests, then Android unit tests, a signed release APK and instrumented tests on
   an API 35 emulator (Ubuntu, JDK 17, NDK r28c); APK kept as a build artifact
   for 7 days.
+- Release signing: a 4096-bit RSA release keystore (stored outside the repo),
+  `keystore.properties` consumed by Gradle, and GitHub secrets that make CI
+  produce a release-signed APK. Builds without the file still fall back to the
+  debug key.
 - Instrumented tests (`:app:connectedDebugAndroidTest`): real-SQLite Room
   round-trip and audit ordering, plus a `MainActivity` launch smoke test.
   Test tags (`screen_chat`, `screen_activity`, `screen_settings`, `nav_*`) and

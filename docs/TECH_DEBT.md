@@ -48,7 +48,7 @@
 
 ## Релизный процесс (добавлено 2026-11-29)
 
-28. **Debug-подпись релизов** — 0.1.x собираются с debug keystore: для ручной установки ок, для магазина нужен настоящий release key (создать, положить в `keystore.properties`, обновить `signingConfig`, ключ НЕ коммитить; `*.jks`/`keystore.properties` уже в `.gitignore`). До этого момента в README и релиз-нотах честно писать «debug-signed».
+28. ~~**Debug-подпись релизов**~~ — закрыто 2026-11-29: release keystore создан и лежит вне репозитория, `keystore.properties` читается Gradle, GitHub secrets настроены; см. `docs/RELEASE_SIGNING.md`. 0.1.0–0.1.8 остаются debug-signed, с 0.1.9 — release-подпись.
 29. **Релизную сборку до 0.1.2 не проверяли на устройстве** — поэтому R8-обрезка провайдеров инструментов (`FsToolsProvider`/`TermuxToolsProvider` грузятся по имени класса) прожила в 0.1.0 незамеченной: в релизном APK оставался один `get_device_info`. Фикс — keep-правила в `app/proguard-rules.pro`. Правило: каждый релиз — `assembleRelease` → установка именно релизного APK → проверка списка инструментов, чата и диалога прав; в CI автоматизировать (apkanalyzer + uiautomator smoke).
 ## Device actions (добавлено 2026-11-29)
 

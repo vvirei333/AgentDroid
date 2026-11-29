@@ -192,7 +192,7 @@ rust/
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
 docs/                ARCHITECTURE, M1–M12 reports, compatibility, licenses,
-                     TECH_DEBT, release notes, screenshots
+                     TECH_DEBT, signing runbook, release notes, screenshots
 dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
 ```
@@ -215,7 +215,7 @@ scripts/build-rust.sh     # rust tests + .so (arm64/x86_64) + Kotlin bindings
 ./gradlew assembleDebug   # debug APK
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 
-./gradlew assembleRelease # release APK (R8, debug keystore — see TECH_DEBT #13)
+./gradlew assembleRelease # R8; uses keystore.properties when present, else debug key
 adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
@@ -237,9 +237,11 @@ build artifact for 7 days.
 | 0.1.2 | 2026-11-29 | `AgentDroid-0.1.2.apk` | [docs/RELEASE_0.1.2.md](docs/RELEASE_0.1.2.md) |
 | 0.1.0 | 2026-11-28 | `AgentDroid-0.1.0.apk` | first public build (M1–M6) |
 
-All 0.1.x builds are debug-signed with the Android debug keystore: fine for
-installing by hand, not acceptable for a store submission. Full history:
-[CHANGELOG.md](CHANGELOG.md).
+0.1.0–0.1.8 were debug-signed with the Android debug keystore. Starting with
+0.1.9, release builds are signed with the project release key; local and CI
+signing is documented in [docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md).
+Updating from a 0.1.8 or older install requires one uninstall because the
+signature changes. Full history: [CHANGELOG.md](CHANGELOG.md).
 
 ## Roadmap (remaining)
 
