@@ -4,8 +4,10 @@
 //! (llama.cpp-style) servers. Any future adapter change must keep these
 //! green; new server quirks get new fixtures, not silent assumptions.
 
-use providers::openai_compatible::{classify_sse_line, parse_sse_data, ToolCallAccumulator, ParsedEvent};
 use provider_traits::{CoreError, Usage};
+use providers::openai_compatible::{
+    classify_sse_line, parse_sse_data, ParsedEvent, ToolCallAccumulator,
+};
 
 fn usage(p: u64, c: u64, t: u64) -> Usage {
     Usage {
@@ -106,15 +108,18 @@ fn null_content_and_empty_deltas_ignored() {
         "data: {\"choices\":[{\"delta\":{\"role\":\"assistant\"}}]}",
     ] {
         let data = classify_sse_line(line).expect("data line");
-        assert_eq!(parse_sse_data(&data, &mut acc, &mut tools_acc).expect("parse"), ParsedEvent::Ignored);
+        assert_eq!(
+            parse_sse_data(&data, &mut acc, &mut tools_acc).expect("parse"),
+            ParsedEvent::Ignored
+        );
     }
 }
 
 #[test]
 fn openai_request_body_shape() {
+    use provider_traits::{GenerationParams, Role};
     use providers::openai_compatible::CompatProfile;
     use providers::ProviderRequest;
-    use provider_traits::{GenerationParams, Role};
 
     let req = ProviderRequest {
         base_url: "https://api.openai.com/v1/".into(),
@@ -127,14 +132,13 @@ fn openai_request_body_shape() {
         },
         system_prompt: Some("be brief".into()),
         tools: vec![],
-        messages: vec![
-            provider_traits::CoreMessage {
-                role: Role::User,
-                content: vec![provider_traits::ContentBlock::text("hi")],
-            },
-        ],
+        messages: vec![provider_traits::CoreMessage {
+            role: Role::User,
+            content: vec![provider_traits::ContentBlock::text("hi")],
+        }],
     };
-    let body = providers::openai_compatible::build_request_body(&req, CompatProfile::OPENAI).unwrap();
+    let body =
+        providers::openai_compatible::build_request_body(&req, CompatProfile::OPENAI).unwrap();
     assert_eq!(body["stream"], serde_json::json!(true));
     assert_eq!(body["model"], "gpt-4o-mini");
     assert_eq!(body["max_tokens"], 128);
@@ -144,6 +148,7 @@ fn openai_request_body_shape() {
     assert_eq!(msgs[1]["role"], "user");
     // OPENAI profile includes stream_options; LENIENT must not.
     assert!(body["stream_options"].is_object());
-    let lenient = providers::openai_compatible::build_request_body(&req, CompatProfile::LENIENT).unwrap();
+    let lenient =
+        providers::openai_compatible::build_request_body(&req, CompatProfile::LENIENT).unwrap();
     assert!(lenient["stream_options"].is_null());
 }

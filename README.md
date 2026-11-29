@@ -1,6 +1,7 @@
 # AgentDroid
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![CI](https://github.com/vvirei333/AgentDroid/actions/workflows/ci.yml/badge.svg)](https://github.com/vvirei333/AgentDroid/actions/workflows/ci.yml)
 
 Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a

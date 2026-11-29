@@ -15,10 +15,17 @@ cargo ndk -t arm64-v8a -t x86_64 -o ../app/src/main/jniLibs build -p agentdroid-
 echo "==> Host build for metadata extraction"
 cargo build -p agentdroid-ffi --release
 
-echo "==> Generating Kotlin bindings"
+# Host cdylib: .dll on Windows (Git Bash), .dylib on macOS, .so elsewhere.
+case "$(uname -s)" in
+  MINGW*|MSYS*|CYGWIN*) HOST_LIB=agentdroid_ffi.dll ;;
+  Darwin) HOST_LIB=libagentdroid_ffi.dylib ;;
+  *) HOST_LIB=libagentdroid_ffi.so ;;
+esac
+
+echo "==> Generating Kotlin bindings ($HOST_LIB)"
 rm -rf bindings
 cargo run --bin uniffi-bindgen -- generate \
-  --library target/release/agentdroid_ffi.dll \
+  --library "target/release/$HOST_LIB" \
   --language kotlin --out-dir ./bindings --no-format
 
 echo "==> Copying bindings into app"

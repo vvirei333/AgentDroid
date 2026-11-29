@@ -14,11 +14,11 @@
 uniffi::setup_scaffolding!();
 
 use agent_core::ContextComposer;
-use providers::openai_compatible::OpenAiCompatibleProvider;
-use providers::{LlmProvider, ProviderRequest, StreamEventSink};
 use provider_traits::{
     ContentBlock, CoreError, CoreMessage, GenerationParams, Role, ToolDescriptor, ToolRegistry,
 };
+use providers::openai_compatible::OpenAiCompatibleProvider;
+use providers::{LlmProvider, ProviderRequest, StreamEventSink};
 use std::collections::HashMap;
 use std::sync::{Arc, LazyLock, Mutex};
 use tokio::sync::oneshot;
@@ -53,12 +53,31 @@ pub enum RoleFfi {
 /// Extensible content model (§10.3 of ARCHITECTURE.md).
 #[derive(uniffi::Enum, Debug, Clone)]
 pub enum ContentBlockFfi {
-    Text { text: String },
-    ToolUse { call_id: String, tool_name: String, arguments_json: String },
-    ToolResult { call_id: String, content_json: String, is_error: bool },
-    Image { media_type: String, data_ref: String },
-    Metadata { key: String, value_json: String },
-    Error { code: String, message: String },
+    Text {
+        text: String,
+    },
+    ToolUse {
+        call_id: String,
+        tool_name: String,
+        arguments_json: String,
+    },
+    ToolResult {
+        call_id: String,
+        content_json: String,
+        is_error: bool,
+    },
+    Image {
+        media_type: String,
+        data_ref: String,
+    },
+    Metadata {
+        key: String,
+        value_json: String,
+    },
+    Error {
+        code: String,
+        message: String,
+    },
 }
 
 #[derive(uniffi::Record, Debug, Clone)]
@@ -83,11 +102,22 @@ pub struct ChatConfig {
 /// `complete_tool_call` (or the stream is cancelled / times out).
 #[derive(uniffi::Enum, Debug, Clone)]
 pub enum ChatEvent {
-    TextDelta { delta: String },
-    ToolRequested { call_id: String, tool_name: String, arguments_json: String },
-    Usage { usage: UsageInfo },
+    TextDelta {
+        delta: String,
+    },
+    ToolRequested {
+        call_id: String,
+        tool_name: String,
+        arguments_json: String,
+    },
+    Usage {
+        usage: UsageInfo,
+    },
     Done,
-    Error { code: String, message: String },
+    Error {
+        code: String,
+        message: String,
+    },
 }
 
 #[derive(Debug, thiserror::Error, uniffi::Error)]
@@ -108,9 +138,10 @@ impl From<CoreError> for FfiError {
     fn from(e: CoreError) -> Self {
         match e {
             CoreError::Network { message } => FfiError::Network { detail: message },
-            CoreError::Provider { status, message } => {
-                FfiError::Provider { status, detail: message }
-            }
+            CoreError::Provider { status, message } => FfiError::Provider {
+                status,
+                detail: message,
+            },
             CoreError::Cancelled => FfiError::Cancelled,
             CoreError::Config { message } => FfiError::Config { detail: message },
             CoreError::Internal { message } => FfiError::Internal { detail: message },
@@ -155,21 +186,27 @@ fn role_from_ffi(r: &RoleFfi) -> Role {
 fn block_from_ffi(b: &ContentBlockFfi) -> Result<ContentBlock, FfiError> {
     Ok(match b {
         ContentBlockFfi::Text { text } => ContentBlock::Text { text: text.clone() },
-        ContentBlockFfi::ToolUse { call_id, tool_name, arguments_json } => {
-            ContentBlock::ToolUse {
-                call_id: call_id.clone(),
-                tool_name: tool_name.clone(),
-                arguments_json: arguments_json.clone(),
-            }
-        }
-        ContentBlockFfi::ToolResult { call_id, content_json, is_error } => {
-            ContentBlock::ToolResult {
-                call_id: call_id.clone(),
-                content_json: content_json.clone(),
-                is_error: *is_error,
-            }
-        }
-        ContentBlockFfi::Image { .. } | ContentBlockFfi::Metadata { .. } | ContentBlockFfi::Error { .. } => {
+        ContentBlockFfi::ToolUse {
+            call_id,
+            tool_name,
+            arguments_json,
+        } => ContentBlock::ToolUse {
+            call_id: call_id.clone(),
+            tool_name: tool_name.clone(),
+            arguments_json: arguments_json.clone(),
+        },
+        ContentBlockFfi::ToolResult {
+            call_id,
+            content_json,
+            is_error,
+        } => ContentBlock::ToolResult {
+            call_id: call_id.clone(),
+            content_json: content_json.clone(),
+            is_error: *is_error,
+        },
+        ContentBlockFfi::Image { .. }
+        | ContentBlockFfi::Metadata { .. }
+        | ContentBlockFfi::Error { .. } => {
             return Err(FfiError::Internal {
                 detail: "Image/Metadata/Error content blocks are declared but not supported yet"
                     .into(),
@@ -190,8 +227,8 @@ fn message_from_ffi(m: &MessageFfi) -> Result<CoreMessage, FfiError> {
 }
 
 fn tool_from_ffi(t: &ToolDescriptorFfi) -> Result<ToolDescriptor, FfiError> {
-    let parameters_json: serde_json::Value = serde_json::from_str(&t.parameters_json)
-        .map_err(|e| FfiError::Config {
+    let parameters_json: serde_json::Value =
+        serde_json::from_str(&t.parameters_json).map_err(|e| FfiError::Config {
             detail: format!("tool '{}': invalid parameters_json: {e}", t.name),
         })?;
     Ok(ToolDescriptor {
@@ -320,7 +357,8 @@ impl StreamEventSink for TurnSink {
             .expect("completion lock poisoned")
             .take()
         {
-            let uses = std::mem::take(&mut *self.tool_uses.lock().expect("tool_uses lock poisoned"));
+            let uses =
+                std::mem::take(&mut *self.tool_uses.lock().expect("tool_uses lock poisoned"));
             let _ = tx.send(Ok(uses));
         }
     }
@@ -372,13 +410,19 @@ impl ChatRuntime {
         max_iterations: u32,
     ) -> Result<Arc<ChatStream>, FfiError> {
         if config.base_url.trim().is_empty() {
-            return Err(FfiError::Config { detail: "base_url is empty".into() });
+            return Err(FfiError::Config {
+                detail: "base_url is empty".into(),
+            });
         }
         if config.model.trim().is_empty() {
-            return Err(FfiError::Config { detail: "model is empty".into() });
+            return Err(FfiError::Config {
+                detail: "model is empty".into(),
+            });
         }
         if content.trim().is_empty() {
-            return Err(FfiError::Config { detail: "message content is empty".into() });
+            return Err(FfiError::Config {
+                detail: "message content is empty".into(),
+            });
         }
 
         let registry = ToolRegistry::new_validated(
@@ -421,7 +465,14 @@ impl ChatRuntime {
 
         let _guard = RUNTIME.handle().enter();
         RUNTIME.spawn(run_agent_loop(
-            provider, config, initial_messages, registry, max_iterations, tx, core, token,
+            provider,
+            config,
+            initial_messages,
+            registry,
+            max_iterations,
+            tx,
+            core,
+            token,
         ));
 
         Ok(stream)

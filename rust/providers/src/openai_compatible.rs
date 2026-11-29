@@ -179,8 +179,7 @@ pub fn build_request_body(
                 {
                     // OpenRouter (and friends) require tool content to be a
                     // STRING; embed valid JSON compactly, keep plain text as-is.
-                    let parsed: Option<serde_json::Value> =
-                        serde_json::from_str(content_json).ok();
+                    let parsed: Option<serde_json::Value> = serde_json::from_str(content_json).ok();
                     let payload = match (is_error, parsed) {
                         (true, Some(v)) => serde_json::json!({ "error": v }).to_string(),
                         (true, None) => serde_json::json!({ "error": content_json }).to_string(),
@@ -280,7 +279,7 @@ struct PartialToolCall {
 }
 
 impl ToolCallAccumulator {
-    pub fn apply(&mut self, delta: &WireToolCallDelta) {
+    fn apply(&mut self, delta: &WireToolCallDelta) {
         let entry = self.calls.entry(delta.index).or_default();
         if let Some(id) = &delta.id {
             entry.id = id.clone();
@@ -333,11 +332,10 @@ pub fn parse_sse_data(
     if data.trim() == "[DONE]" {
         return Ok(ParsedEvent::Done);
     }
-    let chunk: WireChunk = serde_json::from_str(data)
-        .map_err(|e| CoreError::Provider {
-            status: 200,
-            message: format!("malformed chunk: {e}"),
-        })?;
+    let chunk: WireChunk = serde_json::from_str(data).map_err(|e| CoreError::Provider {
+        status: 200,
+        message: format!("malformed chunk: {e}"),
+    })?;
 
     if let Some(u) = &chunk.usage {
         let usage = Usage {
@@ -379,8 +377,7 @@ pub fn classify_sse_line(line: &str) -> Option<String> {
     if line.is_empty() || line.starts_with(':') {
         return None;
     }
-    line.strip_prefix("data:")
-        .map(|d| d.trim().to_string())
+    line.strip_prefix("data:").map(|d| d.trim().to_string())
 }
 
 // ---------------------------------------------------------------------------
@@ -515,9 +512,7 @@ async fn run_stream(
                 serde_json::Value::String(s) => Some(s),
                 other => Some(other.to_string()),
             })
-            .unwrap_or_else(|| {
-                text.chars().take(2048).collect()
-            });
+            .unwrap_or_else(|| text.chars().take(2048).collect());
         return Err(CoreError::Provider {
             status: status.as_u16(),
             message,
@@ -531,7 +526,9 @@ async fn run_stream(
     // Some providers repeat finish_reason/[DONE]; flush exactly once.
     let mut tools_flushed = false;
 
-    let flush_tools = |tools_acc: &mut ToolCallAccumulator, flushed: &mut bool, sink: &Arc<dyn StreamEventSink>| {
+    let flush_tools = |tools_acc: &mut ToolCallAccumulator,
+                       flushed: &mut bool,
+                       sink: &Arc<dyn StreamEventSink>| {
         if *flushed {
             return;
         }

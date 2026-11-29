@@ -1,12 +1,12 @@
 //! Tool calling fixture tests: streamed tool-call deltas, finish_reason,
 //! and request-body serialization for the agent loop.
 
+use provider_traits::{ContentBlock, CoreMessage, Role};
 use providers::openai_compatible::{
     build_request_body, classify_sse_line, parse_sse_data, CompatProfile, ParsedEvent,
     ToolCallAccumulator,
 };
 use providers::ProviderRequest;
-use provider_traits::{ContentBlock, CoreMessage, Role};
 use serde_json::json;
 
 fn acc() -> ToolCallAccumulator {
@@ -104,7 +104,10 @@ fn missing_id_gets_synthetic_call_id() {
 #[test]
 fn empty_arguments_become_empty_object() {
     let lines = vec![
-        chunk(json!({"tool_calls": [{"index": 0, "id": "c", "function": {"name": "noargs"}}]}), None),
+        chunk(
+            json!({"tool_calls": [{"index": 0, "id": "c", "function": {"name": "noargs"}}]}),
+            None,
+        ),
         chunk(json!({}), Some("tool_calls")),
     ];
     let (tools, _, _) = run(&lines);
@@ -115,8 +118,14 @@ fn empty_arguments_become_empty_object() {
 fn usage_only_chunk_between_tool_deltas_is_fine() {
     // OpenRouter sends usage-only chunks with empty choices.
     let lines = vec![
-        chunk(json!({"tool_calls": [{"index": 0, "id": "a", "function": {"name": "t1", "arguments": "{}"}}]}), None),
-        format!("data: {}", json!({"choices": [], "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6}})),
+        chunk(
+            json!({"tool_calls": [{"index": 0, "id": "a", "function": {"name": "t1", "arguments": "{}"}}]}),
+            None,
+        ),
+        format!(
+            "data: {}",
+            json!({"choices": [], "usage": {"prompt_tokens": 5, "completion_tokens": 1, "total_tokens": 6}})
+        ),
         chunk(json!({}), Some("tool_calls")),
     ];
     let (tools, _, _) = run(&lines);
@@ -160,7 +169,10 @@ fn request_body_serializes_tools_and_tool_messages() {
     let msgs = body["messages"].as_array().unwrap();
     assert_eq!(msgs.len(), 3);
     assert_eq!(msgs[1]["tool_calls"][0]["id"], "c1");
-    assert_eq!(msgs[1]["tool_calls"][0]["function"]["name"], "get_device_info");
+    assert_eq!(
+        msgs[1]["tool_calls"][0]["function"]["name"],
+        "get_device_info"
+    );
     assert!(msgs[1]["content"].is_null());
     assert_eq!(msgs[2]["role"], "tool");
     assert_eq!(msgs[2]["tool_call_id"], "c1");
