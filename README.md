@@ -19,6 +19,10 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 - **Autonomy inside user-defined boundaries**: per-tool and per-directory
   grants, per-target grants for device actions (this site, this app, alarms),
   batch trust presets, one-tap revoke of everything.
+- **Readable chat**: tool calls shown as chips ("⚙ Reading screen"), small
+  Markdown rendered (bold, inline code, code blocks), follow-the-stream scroll
+  that never fights your thumb, and typing the next message while the model
+  is still answering.
 - **Full audit trail**: every permission decision and tool execution is
   recorded (Activity tab). The model cannot write there.
 - **Optional modules are physically excluded** from the APK when disabled
@@ -69,6 +73,10 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | Service status: on | Service status: off + tool warnings |
 |--------------------|--------------------------------------|
 | ![on](docs/screenshots/54_trust_a11y_status_on.png) | ![off](docs/screenshots/55_trust_a11y_status_off.png) |
+
+| Tool chips + Markdown | Stopped mid-stream | Screen-reading prompt |
+|-----------------------|-------------------|------------------------|
+| ![chips](docs/screenshots/56_chat_tool_chip_markdown.png) | ![stop](docs/screenshots/57_chat_stopped_notice.png) | ![prompt](docs/screenshots/59_chat_screen_prompt.png) |
 
 ## Architecture
 
@@ -167,7 +175,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 87) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 102) and
 `cargo test --workspace` in `rust/` (23).
 
 ## Releases

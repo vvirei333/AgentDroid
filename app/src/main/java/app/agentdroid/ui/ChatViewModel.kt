@@ -48,12 +48,17 @@ data class ChatMessage(
     val totalTokens: Long? = null,
 )
 
+/** Non-error notices that must be shown in the UI language, not as raw codes. */
+enum class ChatNotice { STOPPED }
+
 data class ChatUiState(
     val messages: List<ChatMessage> = emptyList(),
     val streaming: Boolean = false,
     val isConfigured: Boolean = false,
     /** Transient status/errors; never contains secrets (redacted upstream). */
     val status: String? = null,
+    /** Localized by the UI layer — the ViewModel has no strings. */
+    val notice: ChatNotice? = null,
 )
 
 /** A permission prompt the user must answer before a tool call proceeds. */
@@ -131,24 +136,25 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectSession(id: Long) {
         streamJob?.cancel()
-        _uiState.value = _uiState.value.copy(streaming = false)
+        _uiState.value = _uiState.value.copy(streaming = false, status = null, notice = null)
         _currentSessionId.value = id
     }
 
     fun newSession() {
         streamJob?.cancel()
-        _uiState.value = _uiState.value.copy(streaming = false)
+        _uiState.value = _uiState.value.copy(streaming = false, status = null, notice = null)
         viewModelScope.launch {
             val now = System.currentTimeMillis()
-            // Collapse an empty "New chat" instead of stacking placeholders.
+            // Collapse an empty placeholder instead of stacking new ones. The
+            // title is blank on purpose: the UI renders it in the app language.
             val currentId = _currentSessionId.value
             val current = currentId?.let { db.sessionDao().byId(it) }
             if (current != null && db.messageDao().forSessionOnce(current.id).isEmpty() &&
-                current.title == "New chat"
+                current.title.isBlank()
             ) {
                 return@launch
             }
-            val id = db.sessionDao().insert(SessionEntity(title = "New chat", createdAt = now, updatedAt = now))
+            val id = db.sessionDao().insert(SessionEntity(title = "", createdAt = now, updatedAt = now))
             _currentSessionId.value = id
         }
     }
@@ -173,7 +179,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     fun exportCurrentChat(): String? {
         val sessionId = _currentSessionId.value ?: return null
         val session = kotlinx.coroutines.runBlocking { db.sessionDao().byId(sessionId) } ?: return null
-        val sb = StringBuilder("AgentDroid — ${session.title}\n\n")
+        val titlePart = session.title.takeIf { it.isNotBlank() }?.let { " — $it" }.orEmpty()
+        val sb = StringBuilder("AgentDroid$titlePart\n\n")
         _uiState.value.messages.forEach {
             sb.append(if (it.role == "user") "You: " else "Agent: ")
                 .append(it.text.replace('\n', ' ')).append('\n')
@@ -455,7 +462,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
 
         viewModelScope.launch {
             val session = currentSession() ?: createSession(trimmed.take(32))
-            if (session.title == "New chat") {
+            if (session.title.isBlank()) {
                 db.sessionDao().rename(session.id, trimmed.take(32))
             }
             val userEntity = MessageEntity(
@@ -470,7 +477,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             )
             val assistantId = db.messageDao().insert(assistantEntity)
 
-            _uiState.value = _uiState.value.copy(streaming = true, status = null)
+            _uiState.value = _uiState.value.copy(streaming = true, status = null, notice = null)
 
             val history = db.messageDao().forSessionOnce(session.id)
                 .filter { it.id != assistantId }
@@ -537,7 +544,11 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         _confirmation.value?.deferred?.complete(false)
         streamJob?.cancel()
         streamJob = null
-        _uiState.value = _uiState.value.copy(streaming = false, status = "Stopped by user")
+        _uiState.value = _uiState.value.copy(
+            streaming = false,
+            status = null,
+            notice = ChatNotice.STOPPED,
+        )
     }
 
     private suspend fun updateAssistantMessage(sessionId: Long, messageId: Long, text: String, tokens: Long?) {

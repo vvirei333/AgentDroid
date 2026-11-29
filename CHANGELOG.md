@@ -19,15 +19,31 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
 ### Changed
 
+- Chat renders tool calls as compact chips ("⚙ Reading screen") instead of raw
+  "🔧 read_screen" lines, and understands the small Markdown subset models emit
+  (bold, inline code, fenced code blocks).
+- Empty chat offers a "What is on my screen right now?" prompt, but only when
+  both the app switch and the Android service are on.
+- The scroll-to-bottom button appears when the user has scrolled away; auto-
+  scroll no longer drags the list from under a reading thumb.
+- You can type the next message while the model is still streaming.
+- Confirmation dialogs use friendly tool names instead of identifiers.
 - `PlatformCapabilities.capabilityFor()` is the single source of truth for
   "tool → capability", shared by ToolHost gating and the Trust UI, with a unit
   test that keeps the two in agreement.
 - The audit log renders `platform capability off: '<tool>'` in the UI language
   instead of raw English.
 
+### Fixed
+
+- "Stopped by user" and the placeholder session title "New chat" leaked English
+  into the Russian UI; both are localized now (the placeholder title is stored
+  empty and rendered in the app language).
+
 ### Tests
 
-- Kotlin: 87/87 (one new test for the capability mapping).
+- Kotlin: 102/102 (15 new: tool-chip segmentation, Markdown subset, tool labels
+  in both languages).
 
 ## [0.1.3] — 2026-11-29
 

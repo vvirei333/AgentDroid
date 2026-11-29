@@ -14,6 +14,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,11 +31,13 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
@@ -56,11 +59,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,6 +98,17 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
     val shareContext = androidx.compose.ui.platform.LocalContext.current
     var input by remember { mutableStateOf("") }
     val listState = rememberLazyListState()
+    val scope = rememberCoroutineScope()
+    // The screen-reading quick prompt only appears when BOTH locks are open;
+    // suggesting it while the tool would refuse is worse than not suggesting.
+    val screenReady by produceState(false) {
+        while (true) {
+            value = app.agentdroid.permission.PermissionManager.get(shareContext)
+                .isCapabilityEnabled("accessibility_enabled") &&
+                AccessibilityStatus.isServiceEnabled(shareContext)
+            delay(3_000)
+        }
+    }
 
     androidx.lifecycle.compose.LifecycleResumeEffect(Unit) {
         viewModel.refresh()
@@ -105,10 +129,11 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             onDismissRequest = { viewModel.denyConfirmation() },
             title = { Text(s.permissionRequired) },
             text = {
+                val toolLabel = s.toolLabels[conf.toolName] ?: conf.toolName
                 Text(
                     when {
                         conf.needsDirectory ->
-                            s.permissionDirBody(conf.toolName, s.confirmationReason(conf.reason))
+                            s.permissionDirBody(toolLabel, s.confirmationReason(conf.reason))
                         conf.detail != null && conf.toolName == "open_url" ->
                             s.permissionOpenUrl(conf.detail)
                         conf.detail != null && conf.toolName == "open_app" ->
@@ -116,7 +141,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                         conf.detail != null && conf.toolName == "set_alarm" ->
                             s.permissionSetAlarm(conf.detail)
                         else ->
-                            s.permissionRunBody(conf.toolName, s.confirmationReason(conf.reason))
+                            s.permissionRunBody(toolLabel, s.confirmationReason(conf.reason))
                     }
                 )
             },
@@ -193,7 +218,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
                                 Text(
-                                    session.title,
+                                    sessionTitle(session.title, s),
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = if (isActive) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
                                 )
@@ -213,11 +238,13 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                             )
                         }
                         IconButton(onClick = {
-                            renameTarget = session.id to session.title
+                            renameTarget = session.id to sessionTitle(session.title, s)
                         }) {
                             Icon(Icons.Filled.Edit, contentDescription = s.rename)
                         }
-                        IconButton(onClick = { deleteTarget = session.id to session.title }) {
+                        IconButton(onClick = {
+                            deleteTarget = session.id to sessionTitle(session.title, s)
+                        }) {
                             Icon(Icons.Filled.Delete, contentDescription = s.delete)
                         }
                     }
@@ -263,9 +290,17 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
         )
     }
 
-    // Auto-scroll to the newest message while streaming.
+    // Follow the stream only while the user is already at the bottom: pulling
+    // the list away from under a reading thumb is the classic chat bug.
+    val atBottom by remember(listState) {
+        derivedStateOf {
+            val info = listState.layoutInfo
+            val last = info.visibleItemsInfo.lastOrNull()
+            last == null || last.index >= info.totalItemsCount - 1
+        }
+    }
     LaunchedEffect(state.messages.size, state.messages.lastOrNull()?.text?.length) {
-        if (state.messages.isNotEmpty()) {
+        if (state.messages.isNotEmpty() && atBottom) {
             listState.animateScrollToItem(state.messages.size - 1)
         }
     }
@@ -322,6 +357,17 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 )
             }
         }
+        state.notice?.let { notice ->
+            val text = when (notice) {
+                ChatNotice.STOPPED -> s.stoppedByUser
+            }
+            Text(
+                text,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
         state.status?.let { status ->
             Text(
                 status,
@@ -331,11 +377,10 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             )
         }
 
+        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
         LazyColumn(
             state = listState,
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(),
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             if (state.messages.isEmpty()) {
@@ -356,7 +401,13 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            listOf(s.example1, s.example2, s.example3).forEach { example ->
+                            val examples = buildList {
+                                add(s.example1)
+                                add(s.example2)
+                                add(s.example3)
+                                if (screenReady) add(s.exampleScreen)
+                            }
+                            examples.forEach { example ->
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -382,13 +433,29 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 MessageBubble(
                     message,
                     showTypingIndicator = state.streaming && isLast &&
-                        message.role == "assistant" && message.text.isEmpty(),
+                        message.role == "assistant" &&
+                        MessageText.segments(message.text).none { it is MessageSegment.Prose },
                 )
                 if (isLast && !state.streaming && viewModel.lastReplyFailed()) {
                     TextButton(
                         onClick = { viewModel.retryLast() },
                         modifier = Modifier.padding(start = 16.dp),
                     ) { Text("↻ " + s.retry) }
+                }
+            }
+        }
+            if (state.messages.isNotEmpty() && !atBottom) {
+                androidx.compose.material3.SmallFloatingActionButton(
+                    onClick = {
+                        scope.launch { listState.animateScrollToItem(state.messages.lastIndex) }
+                    },
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(12.dp),
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                ) {
+                    Icon(
+                        Icons.Filled.KeyboardArrowDown,
+                        contentDescription = s.scrollToBottom,
+                    )
                 }
             }
         }
@@ -404,7 +471,9 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 onValueChange = { input = it },
                 modifier = Modifier.weight(1f),
                 placeholder = { Text(if (state.isConfigured) s.message else s.configureFirst) },
-                enabled = state.isConfigured && !state.streaming,
+                // Typing stays possible while the model streams: the send
+                // button becomes Stop, but composing the next message is fine.
+                enabled = state.isConfigured,
                 maxLines = 5,
             )
             if (state.streaming) {
@@ -467,8 +536,12 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
             Column(modifier = Modifier.padding(10.dp)) {
                 if (showTypingIndicator) {
                     TypingIndicator()
-                } else {
-                    Text(message.text, style = MaterialTheme.typography.bodyMedium)
+                }
+                MessageText.segments(message.text).forEach { segment ->
+                    when (segment) {
+                        is MessageSegment.Prose -> MarkdownText(segment.text)
+                        is MessageSegment.Tool -> ToolChip(segment.name)
+                    }
                 }
                 if (copied) {
                     Text(
@@ -489,6 +562,73 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
         }
     }
 }
+
+/** Assistant prose with the small Markdown subset models actually emit. */
+@Composable
+private fun MarkdownText(text: String) {
+    val codeBackground = MaterialTheme.colorScheme.surface
+    MarkdownLite.blocks(text).forEach { block ->
+        when (block) {
+            is MdBlock.Paragraph -> Text(
+                buildAnnotatedString {
+                    block.runs.forEach { run ->
+                        withStyle(
+                            SpanStyle(
+                                fontWeight = if (run.bold) FontWeight.SemiBold else null,
+                                fontFamily = if (run.code) FontFamily.Monospace else null,
+                                background = if (run.code) codeBackground
+                                else androidx.compose.ui.graphics.Color.Unspecified,
+                            ),
+                        ) { append(run.text) }
+                    }
+                },
+                style = MaterialTheme.typography.bodyMedium,
+            )
+            is MdBlock.Code -> Text(
+                block.text,
+                style = MaterialTheme.typography.bodySmall,
+                fontFamily = FontFamily.Monospace,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 4.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(codeBackground)
+                    .padding(8.dp)
+                    .horizontalScroll(androidx.compose.foundation.rememberScrollState()),
+            )
+        }
+    }
+}
+
+/** Compact chip for one tool invocation inside an assistant message. */
+@Composable
+private fun ToolChip(name: String) {
+    val s = LocalStrings.current
+    Row(
+        modifier = Modifier
+            .padding(top = 4.dp)
+            .clip(RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surface)
+            .padding(horizontal = 8.dp, vertical = 3.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text("⚙", style = MaterialTheme.typography.labelSmall)
+        Text(
+            s.toolLabels[name] ?: name,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+    }
+}
+
+/**
+ * Sessions created before 0.1.4 stored the literal placeholder "New chat",
+ * which leaked English into the Russian UI; blank titles get the localized
+ * name and the legacy placeholder is folded into the same branch.
+ */
+private fun sessionTitle(title: String, s: app.agentdroid.ui.i18n.Strings): String =
+    if (title.isBlank() || title == "New chat") s.newChat else title
 
 /** Three bouncing dots shown while the model is writing. */
 @Composable

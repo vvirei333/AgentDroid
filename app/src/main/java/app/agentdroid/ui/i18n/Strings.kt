@@ -130,6 +130,12 @@ interface Strings {
     /** Shown under a tool whose platform capability switch is off. */
     val capabilityOff: String
     fun capabilityOffDetail(tool: String): String
+
+    /** Friendly names for tool chips in chat; unknown tools fall back to raw. */
+    val toolLabels: Map<String, String>
+    val stoppedByUser: String
+    val exampleScreen: String
+    val scrollToBottom: String
     val revokeAll: String
     val revokeAllTitle: String
     val revokeAllBody1: String
@@ -289,6 +295,23 @@ object En : Strings {
     override val accessibilityServiceOff = "Android service: off — the tool will refuse"
     override val capabilityOff = "Capability is off — this tool will refuse"
     override fun capabilityOffDetail(tool: String) = "capability off for '$tool'"
+    override val toolLabels = mapOf(
+        "get_device_info" to "Device info",
+        "list_apps" to "List apps",
+        "open_url" to "Open link",
+        "open_app" to "Open app",
+        "set_alarm" to "Set alarm",
+        "read_screen" to "Read screen",
+        "fs_list" to "List files",
+        "fs_read" to "Read file",
+        "fs_create" to "Create file",
+        "downloads_create" to "Save to Downloads",
+        "termux_status" to "Termux status",
+        "termux_run" to "Run in Termux",
+    )
+    override val stoppedByUser = "Stopped by you"
+    override val exampleScreen = "What is on my screen right now?"
+    override val scrollToBottom = "Scroll to the newest message"
     override val revokeAll = "Revoke all trust"
     override val revokeAllTitle = "Revoke all trust"
     override val revokeAllBody1 = "This resets ALL tool grants to \"Confirm each time\","
@@ -460,6 +483,23 @@ object Ru : Strings {
     override val accessibilityServiceOff = "Служба в Android: выключена — инструмент откажет"
     override val capabilityOff = "Возможность выключена — инструмент откажет"
     override fun capabilityOffDetail(tool: String) = "возможность выключена для '$tool'"
+    override val toolLabels = mapOf(
+        "get_device_info" to "Об устройстве",
+        "list_apps" to "Список приложений",
+        "open_url" to "Открыть ссылку",
+        "open_app" to "Запустить приложение",
+        "set_alarm" to "Будильник",
+        "read_screen" to "Чтение экрана",
+        "fs_list" to "Список файлов",
+        "fs_read" to "Чтение файла",
+        "fs_create" to "Создание файла",
+        "downloads_create" to "Сохранить в Загрузки",
+        "termux_status" to "Состояние Termux",
+        "termux_run" to "Команда в Termux",
+    )
+    override val stoppedByUser = "Остановлено вами"
+    override val exampleScreen = "Что у меня сейчас на экране?"
+    override val scrollToBottom = "К последнему сообщению"
     override val revokeAll = "Отозвать все права"
     override val revokeAllTitle = "Отозвать все права"
     override val revokeAllBody1 = "Все права инструментов вернутся к «Спрашивать каждый раз»,"

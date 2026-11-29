@@ -1,8 +1,8 @@
 # AgentDroid 0.1.4 — release notes
 
 **Date:** 2026-11-29 · **versionCode:** 5 · **versionName:** 0.1.4
-**APK:** `AgentDroid-0.1.4.apk` · **Size:** 8,141,825 bytes (8.14 MB)
-**SHA-256:** `4024C19B99C0EAA8BB168D8F654169017707CFC28D118F6FEABD41F9F56CEAA9`
+**APK:** `AgentDroid-0.1.4.apk` · **Size:** 8,158,209 bytes (8.16 MB)
+**SHA-256:** `DCC5FCB9FD4AE02887669D8E0A460596C7959F529986246A6A09F93B00608DB0`
 
 Signature: debug keystore (same as 0.1.0–0.1.3) — fine for manual installs, not
 for a store listing. See `docs/TECH_DEBT.md` #28.
@@ -34,6 +34,19 @@ app.
   grant: **"Capability is off — this tool will refuse"**. A persistent grant no
   longer looks like it works when it cannot.
 
+### Chat got friendlier
+
+- Tool calls are chips now ("⚙ Reading screen", "⚙ Open link") instead of raw
+  "🔧 read_screen" lines in the middle of the answer.
+- Answers render the small Markdown subset models actually send: **bold**,
+  `inline code` and fenced code blocks.
+- Auto-scroll follows the stream only while you are at the bottom, and a
+  scroll-to-bottom button appears when you scroll back. The list no longer
+  jumps away from under your thumb.
+- You can type the next message while the model is still answering.
+- The empty chat offers "What is on my screen right now?" — but only when both
+  switches are on, so it never suggests a call that would be refused.
+
 ### Smaller fixes
 
 - The accessibility service label and description are localized for a Russian
@@ -41,6 +54,9 @@ app.
   AgentDroid"; other locales fall back to English.
 - The audit log shows "capability off for '<tool>'" in the UI language instead
   of a raw English string.
+- "Stopped by user" and the placeholder session title "New chat" no longer leak
+  English into the Russian UI; tool names in permission dialogs are localized
+  too.
 
 ### Under the hood
 
@@ -62,6 +78,7 @@ Redmi 10C, Android 16 / SDK 36, release APK from this build:
 
 ## Tests
 
-- Kotlin: **87/87** (`./gradlew testDebugUnitTest`) — one new test for the
-  capability mapping.
+- Kotlin: **102/102** (`./gradlew testDebugUnitTest`) — 15 new tests: tool-chip
+  segmentation, the Markdown subset, tool labels in both languages, capability
+  mapping.
 - Rust: 23/23 (`cargo test --workspace`) — unchanged.
