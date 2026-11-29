@@ -15,8 +15,12 @@ import app.agentdroid.core.model.ToolResult
 class FsAccess(private val context: Context) {
 
     /** Returns the display names + sizes of documents in the granted tree. */
-    suspend fun list(treeUri: Uri): ToolResult = runCatching {
-        val dirDocId = DocumentsContract.getTreeDocumentId(treeUri)
+    suspend fun list(treeUri: Uri, relativePath: String = ""): ToolResult = runCatching {
+        val dirDocId = resolveDirDocId(treeUri, relativePath)
+            ?: return ToolResult(
+                """{"error": "directory ${jsonStr(relativePath)} not found; paths are relative to the granted folder"}""",
+                isError = true,
+            )
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirDocId)
         val items = mutableListOf<JSONObject2>()
         context.contentResolver.query(
@@ -56,8 +60,8 @@ class FsAccess(private val context: Context) {
     /** Reads a text file by display name inside the granted tree. */
     suspend fun read(treeUri: Uri, fileName: String, maxBytes: Int = MAX_READ_BYTES): ToolResult =
         runCatching {
-            val docUri = findChild(treeUri, fileName)
-                ?: return ToolResult("""{"error": "file ${jsonStr(fileName)} not found in the granted directory"}""", isError = true)
+            val docUri = resolvePath(treeUri, fileName)
+                ?: return ToolResult("""{"error": "file ${jsonStr(fileName)} not found in the granted folder"}""", isError = true)
             val size = querySize(docUri)
             if (size > maxBytes) {
                 return ToolResult(
@@ -107,17 +111,26 @@ class FsAccess(private val context: Context) {
      */
     suspend fun createTextFile(treeUri: Uri, fileName: String, content: String): ToolResult =
         runCatching {
+            if (splitSegments(fileName) == null) {
+                return ToolResult("""{"error": "path must be relative and inside the granted folder"}""", isError = true)
+            }
             // Fail if the file already exists: create, don't overwrite.
-            if (findChild(treeUri, fileName) != null) {
+            if (resolvePath(treeUri, fileName) != null) {
                 return ToolResult(
                     """{"error": "file ${jsonStr(fileName)} already exists"}""",
                     isError = true,
                 )
             }
-            val dirDocId = DocumentsContract.getTreeDocumentId(treeUri)
-            val target = DocumentsContract.buildDocumentUriUsingTree(treeUri, dirDocId)
+            val parent = DocumentsContract.buildDocumentUriUsingTree(
+                treeUri,
+                resolveDirDocId(treeUri, parentPath(fileName))
+                    ?: return ToolResult(
+                        """{"error": "folder ${jsonStr(parentPath(fileName))} not found; paths are relative to the granted folder"}""",
+                        isError = true,
+                    ),
+            )
             val docUri = DocumentsContract.createDocument(
-                context.contentResolver, target, "text/plain", fileName,
+                context.contentResolver, parent, "text/plain", leafName(fileName),
             ) ?: return ToolResult("""{"error": "createDocument returned null"}""", isError = true)
 
             if (content.isNotEmpty()) {
@@ -135,6 +148,86 @@ class FsAccess(private val context: Context) {
             ToolResult("""{"error": ${jsonStr(it.message ?: "create failed")}}""", isError = true)
         }
 
+    /** Deletes a document by display name inside the granted tree. */
+    suspend fun delete(treeUri: Uri, fileName: String): ToolResult = runCatching {
+        val docUri = resolvePath(treeUri, fileName)
+            ?: return ToolResult(
+                """{"error": "file ${jsonStr(fileName)} not found in the granted folder"}""",
+                isError = true,
+            )
+        val ok = DocumentsContract.deleteDocument(context.contentResolver, docUri)
+        if (ok) {
+            ToolResult("""{"deleted": ${jsonStr(fileName)}}""", isError = false)
+        } else {
+            ToolResult("""{"error": "the provider refused to delete ${jsonStr(fileName)}"}""", isError = true)
+        }
+    }.getOrElse {
+        ToolResult("""{"error": ${jsonStr(it.message ?: "delete failed")}}""", isError = true)
+    }
+
+    /** Renames a document in place; the new name is what the provider returns. */
+    suspend fun rename(treeUri: Uri, fileName: String, newName: String): ToolResult = runCatching {
+        val docUri = resolvePath(treeUri, fileName)
+            ?: return ToolResult(
+                """{"error": "file ${jsonStr(fileName)} not found in the granted folder"}""",
+                isError = true,
+            )
+        if (splitSegments(newName) == null) {
+            return ToolResult(
+                """{"error": "the new name must be a file name, not a path"}""",
+                isError = true,
+            )
+        }
+        val sibling = parentPath(fileName).let { if (it.isEmpty()) newName else "$it/$newName" }
+        if (resolvePath(treeUri, sibling) != null) {
+            return ToolResult(
+                """{"error": "a document named ${jsonStr(newName)} already exists"}""",
+                isError = true,
+            )
+        }
+        val renamed = DocumentsContract.renameDocument(context.contentResolver, docUri, newName)
+            ?: return ToolResult(
+                """{"error": "the provider refused to rename ${jsonStr(fileName)}"}""",
+                isError = true,
+            )
+        ToolResult(
+            """{"from": ${jsonStr(fileName)}, "to": ${jsonStr(queryName(renamed))}}""",
+            isError = false,
+        )
+    }.getOrElse {
+        ToolResult("""{"error": ${jsonStr(it.message ?: "rename failed")}}""", isError = true)
+    }
+
+    /** Creates a subdirectory inside the granted tree. */
+    suspend fun createDir(treeUri: Uri, dirName: String): ToolResult = runCatching {
+        if (splitSegments(dirName) == null) {
+            return ToolResult("""{"error": "path must be relative and inside the granted folder"}""", isError = true)
+        }
+        if (resolvePath(treeUri, dirName) != null) {
+            return ToolResult(
+                """{"error": "a document named ${jsonStr(dirName)} already exists"}""",
+                isError = true,
+            )
+        }
+        val parent = DocumentsContract.buildDocumentUriUsingTree(
+            treeUri,
+            resolveDirDocId(treeUri, parentPath(dirName))
+                ?: return ToolResult(
+                    """{"error": "folder ${jsonStr(parentPath(dirName))} not found in the granted folder"}""",
+                    isError = true,
+                ),
+        )
+        val uri = DocumentsContract.createDocument(
+            context.contentResolver,
+            parent,
+            DocumentsContract.Document.MIME_TYPE_DIR,
+            leafName(dirName),
+        ) ?: return ToolResult("""{"error": "createDocument returned null"}""", isError = true)
+        ToolResult("""{"created": ${jsonStr(queryName(uri))}}""", isError = false)
+    }.getOrElse {
+        ToolResult("""{"error": ${jsonStr(it.message ?: "mkdir failed")}}""", isError = true)
+    }
+
     fun findChild(treeUri: Uri, fileName: String): Uri? {
         val dirDocId = DocumentsContract.getTreeDocumentId(treeUri)
         val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dirDocId)
@@ -151,6 +244,68 @@ class FsAccess(private val context: Context) {
         }
         return null
     }
+
+    /**
+     * Resolves a relative path such as "probe/notes.txt" inside the granted
+     * tree, one display-name segment at a time. Never accepts "..", absolute
+     * paths or more than [MAX_SEGMENTS] nested levels.
+     */
+    fun resolvePath(treeUri: Uri, relativePath: String): Uri? {
+        val segments = splitSegments(relativePath) ?: return null
+        var docId = DocumentsContract.getTreeDocumentId(treeUri)
+        for ((index, segment) in segments.withIndex()) {
+            val child = childByName(treeUri, docId, segment) ?: return null
+            if (index == segments.lastIndex) {
+                return DocumentsContract.buildDocumentUriUsingTree(treeUri, child.first)
+            }
+            if (child.second != DocumentsContract.Document.MIME_TYPE_DIR) return null
+            docId = child.first
+        }
+        return null
+    }
+
+    /** Resolves a directory path, or the tree root when [relativePath] is blank. */
+    fun resolveDirDocId(treeUri: Uri, relativePath: String): String? {
+        if (relativePath.isBlank()) return DocumentsContract.getTreeDocumentId(treeUri)
+        val segments = splitSegments(relativePath) ?: return null
+        var docId = DocumentsContract.getTreeDocumentId(treeUri)
+        for (segment in segments) {
+            val child = childByName(treeUri, docId, segment) ?: return null
+            if (child.second != DocumentsContract.Document.MIME_TYPE_DIR) return null
+            docId = child.first
+        }
+        return docId
+    }
+
+    private fun childByName(treeUri: Uri, parentDocId: String, name: String): Pair<String, String>? {
+        val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, parentDocId)
+        context.contentResolver.query(
+            childrenUri,
+            arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                DocumentsContract.Document.COLUMN_MIME_TYPE),
+            null, null, null,
+        )?.use { cursor ->
+            while (cursor.moveToNext()) {
+                if (cursor.getString(1) == name) {
+                    return cursor.getString(0) to (cursor.getString(2) ?: "")
+                }
+            }
+        }
+        return null
+    }
+
+    /** Splits and validates a relative path; null means "not a safe path". */
+    fun splitSegments(relativePath: String): List<String>? {
+        val raw = relativePath.trim()
+        if (raw.isEmpty() || raw.startsWith("/") || raw.contains("\\")) return null
+        val segments = raw.split("/")
+        if (segments.size > MAX_SEGMENTS) return null
+        if (segments.any { it.isEmpty() || it == "." || it == ".." || it.length > 120 }) return null
+        return segments
+    }
+
+    private fun parentPath(path: String): String = path.substringBeforeLast('/', "")
+    private fun leafName(path: String): String = path.substringAfterLast('/')
 
     private fun querySize(docUri: Uri): Long =
         context.contentResolver.query(docUri, arrayOf(DocumentsContract.Document.COLUMN_SIZE), null, null, null)
@@ -171,5 +326,6 @@ class FsAccess(private val context: Context) {
 
     companion object {
         const val MAX_READ_BYTES = 256 * 1024
+        const val MAX_SEGMENTS = 8
     }
 }

@@ -48,6 +48,7 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | Device actions | `open_url`, `list_apps`, `open_app`, `set_alarm` — each confirmed in a dialog, "Always" scoped to one site/app/alarm | [docs/DEVICE_ACTIONS.md](docs/DEVICE_ACTIONS.md) |
 | M8 | Accessibility screen reading (`read_screen`, optional module): read-only UI tree, masked password fields, capped output | [docs/M8_REPORT.md](docs/M8_REPORT.md) |
 | M9 | Screen actions (`screen_tap`, `screen_type`, `screen_scroll`) behind a second switch: per-label confirmation, password fields masked | [docs/M9_REPORT.md](docs/M9_REPORT.md) |
+| M10 | File management (`fs_delete`, `fs_rename`, `fs_mkdir`), relative subpaths, per-path delete grants | [docs/M10_REPORT.md](docs/M10_REPORT.md) |
 
 ## What it looks like
 
@@ -82,6 +83,10 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | Tap permission (per label) | Scroll permission | "Always" made a scoped grant | Agent typed into the field |
 |----------------------------|-------------------|-------------------------------|----------------------------|
 | ![tap](docs/screenshots/60_screen_tap_permission.png) | ![scroll](docs/screenshots/61_screen_scroll_permission.png) | ![grant](docs/screenshots/62_screen_tap_target_grant.png) | ![typed](docs/screenshots/63_screen_typed_hello.png) |
+
+| Delete permission (per path) | File work done in chat |
+|-----------------------------|-----------------------|
+| ![delete](docs/screenshots/64_delete_file_permission.png) | ![files](docs/screenshots/65_chat_file_actions.png) |
 
 ## Architecture
 
@@ -156,7 +161,7 @@ rust/
   agent-core/        ContextComposer (history budgeting)
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
-docs/                ARCHITECTURE, M1–M9 reports, TECH_DEBT, release notes, screenshots
+docs/                ARCHITECTURE, M1–M10 reports, TECH_DEBT, release notes, screenshots
 dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
 ```
@@ -204,7 +209,7 @@ installing by hand, not acceptable for a store submission. Full history:
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
 - [x] M8: Accessibility module (screen-to-XML) — shipped, read-only
 - [ ] M8.1: act on the screen (tap / type) — Critical risk, confirmation per action
-- [ ] M9: Plugin SDK — stabilize internal Plugin API, docs, samples
+- [ ] M11: Plugin SDK — stabilize internal Plugin API, docs, samples
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)
 - [ ] CI (GitHub Actions): Rust tests + Android build + unit tests

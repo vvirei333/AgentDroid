@@ -25,6 +25,8 @@ object ToolTargets {
             "screen_tap" -> labelTarget(obj.optString("text"))
             "screen_type" -> labelTarget(obj.optString("field"))
             "screen_scroll" -> scrollTarget(obj.optString("direction"))
+            // Deleting is scoped to one file name, never to a whole directory.
+            "fs_delete" -> labelTarget(obj.optString("path").ifBlank { obj.optString("name") })
             else -> null
         }
     }
@@ -51,6 +53,13 @@ object ToolTargets {
             "screen_tap" -> labelTarget(obj.optString("text"))
             "screen_type" -> labelTarget(obj.optString("field")) ?: "any editable field"
             "screen_scroll" -> scrollTarget(obj.optString("direction"))
+            "fs_delete" -> labelTarget(obj.optString("path").ifBlank { obj.optString("name") })
+            "fs_rename" -> {
+                val from = labelTarget(obj.optString("path").ifBlank { obj.optString("name") })
+                val to = labelTarget(obj.optString("to"))
+                if (from == null) null else if (to == null) from else "$from → $to"
+            }
+            "fs_mkdir" -> labelTarget(obj.optString("path").ifBlank { obj.optString("name") })
             else -> null
         }
     }

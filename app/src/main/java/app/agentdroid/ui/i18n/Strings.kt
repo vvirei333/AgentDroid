@@ -78,6 +78,8 @@ interface Strings {
     fun permissionTap(label: String): String
     fun permissionType(field: String): String
     fun permissionScroll(direction: String): String
+    fun permissionDeleteFile(name: String): String
+    fun permissionRenameFile(from: String, to: String): String
     val grant: String
     val deny: String
     val allow: String
@@ -240,6 +242,12 @@ object En : Strings {
             "Allow once, or Always to let it type into this exact field without asking again."
     override fun permissionScroll(direction: String) =
         "The agent wants to scroll the screen $direction."
+    override fun permissionDeleteFile(name: String) =
+        "The agent wants to delete \"$name\" from a folder you granted.\n\n" +
+            "Allow once, or Always to let it delete files with this exact name " +
+            "without asking again. There is no undo."
+    override fun permissionRenameFile(from: String, to: String) =
+        "The agent wants to rename \"$from\" to \"$to\" in a folder you granted."
     override val grant = "Grant"
     override val deny = "Deny"
     override val allow = "Allow"
@@ -326,6 +334,9 @@ object En : Strings {
         "fs_list" to "List files",
         "fs_read" to "Read file",
         "fs_create" to "Create file",
+        "fs_delete" to "Delete file",
+        "fs_rename" to "Rename file",
+        "fs_mkdir" to "Create folder",
         "downloads_create" to "Save to Downloads",
         "termux_status" to "Termux status",
         "termux_run" to "Run in Termux",
@@ -444,6 +455,12 @@ object Ru : Strings {
     override fun permissionScroll(direction: String) =
         "Агент хочет прокрутить экран " +
             if (direction == "up") "вверх." else "вниз."
+    override fun permissionDeleteFile(name: String) =
+        "Агент хочет удалить «$name» из папки, которую вы разрешили.\n\n" +
+            "«Разрешить» — один раз. «Всегда» — удалять файлы с этим именем без " +
+            "вопросов. Отменить удаление нельзя."
+    override fun permissionRenameFile(from: String, to: String) =
+        "Агент хочет переименовать «$from» в «$to» в папке, которую вы разрешили."
     override val grant = "Разрешить"
     override val deny = "Запретить"
     override val allow = "Разрешить"
@@ -532,6 +549,9 @@ object Ru : Strings {
         "fs_list" to "Список файлов",
         "fs_read" to "Чтение файла",
         "fs_create" to "Создание файла",
+        "fs_delete" to "Удаление файла",
+        "fs_rename" to "Переименование",
+        "fs_mkdir" to "Создание папки",
         "downloads_create" to "Сохранить в Загрузки",
         "termux_status" to "Состояние Termux",
         "termux_run" to "Команда в Termux",

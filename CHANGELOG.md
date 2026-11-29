@@ -4,6 +4,28 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
+## [0.1.6] — unreleased (built and device-verified, not published yet)
+
+### Added
+
+- File management, still strictly inside SAF-granted folders: `fs_delete`,
+  `fs_rename`, `fs_mkdir`. Deleting is Sensitive and asks per file path;
+  "Always" binds to that one relative path and is revocable in Trust.
+- All file tools accept relative subpaths now (`probe/notes.txt`), so the agent
+  can work inside folders it created instead of only at the granted root.
+- `fs_list` can list a subfolder (optional `path`).
+
+### Changed
+
+- The delete dialog names the exact file ("delete \"probe/done.txt\"...") and
+  warns that there is no undo. The rename dialog shows from → to.
+- Path validation rejects absolute paths, `..`, empty segments, backslashes
+  and more than 8 nested levels before anything touches storage.
+
+### Tests
+
+- Kotlin 117/117 (app 78, fs 10, termux 16, accessibility 13), Rust 23/23.
+
 ## [0.1.5] — 2026-11-29
 
 ### Added

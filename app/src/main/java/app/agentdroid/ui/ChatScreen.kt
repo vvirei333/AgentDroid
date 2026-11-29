@@ -146,6 +146,14 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                             s.permissionType(conf.detail)
                         conf.detail != null && conf.toolName == "screen_scroll" ->
                             s.permissionScroll(conf.detail.removePrefix("scroll "))
+                        conf.detail != null && conf.toolName == "fs_delete" ->
+                            s.permissionDeleteFile(conf.detail)
+                        conf.detail != null && conf.toolName == "fs_rename" &&
+                            conf.detail.contains(" → ") ->
+                            s.permissionRenameFile(
+                                conf.detail.substringBefore(" → "),
+                                conf.detail.substringAfter(" → "),
+                            )
                         else ->
                             s.permissionRunBody(toolLabel, s.confirmationReason(conf.reason))
                     }

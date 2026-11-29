@@ -28,6 +28,12 @@ abstract class FsTool : Tool {
     lateinit var grantedTree: () -> android.net.Uri?
     lateinit var findTree: (labelSuffix: String) -> android.net.Uri?
 
+    /** Reads "path" (relative, may contain subfolders) or the older "name". */
+    protected fun pathArg(argumentsJson: String): String {
+        val args = runCatching { JSONObject(argumentsJson) }.getOrNull() ?: return ""
+        return args.optString("path").trim().ifEmpty { args.optString("name").trim() }
+    }
+
     /** Default tree = the most recently granted one. */
     protected fun resolveTree(): android.net.Uri? = grantedTree()
 
@@ -50,10 +56,12 @@ private val DIRECTORY_ARG_SCHEMA =
 class FsListTool : FsTool() {
     override val name = "fs_list"
     override val description =
-        "Lists files in a user-granted directory (SAF). Returns names, mimes and sizes. " +
-            "Optional 'directory' selects among the granted directories. " +
+        "Lists files in a user-granted folder (SAF). Returns names, mimes and sizes. " +
+            "Optional 'path' lists a subfolder, e.g. \"notes\". " +
+            "Optional 'directory' selects among the granted folders. " +
             "If none granted, the user will be asked to pick one."
-    override val parametersJson = """{"type":"object","properties":{$DIRECTORY_ARG_SCHEMA}}"""
+    override val parametersJson =
+        """{"type":"object","properties":{"path":{"type":"string","description":"optional subfolder to list, relative to the granted folder"},$DIRECTORY_ARG_SCHEMA}}"""
     override val riskLevel = RiskLevel.ReadOnly
 
     override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
@@ -62,17 +70,18 @@ class FsListTool : FsTool() {
                 """{"error": "requested directory is not granted (or arguments invalid)"}""",
                 isError = true,
             )
-        access.list(resolved.first)
+        access.list(resolved.first, pathArg(argumentsJson))
     }
 }
 
 class FsReadTool : FsTool() {
     override val name = "fs_read"
     override val description =
-        "Reads a text file by name from a user-granted directory (SAF). " +
-            "Limited to 256 KB. Only files inside granted directories are readable."
+        "Reads a text file from a user-granted folder (SAF) by relative path. " +
+            "Limited to 256 KB. Only files inside granted folders are readable; " +
+            "the path is relative to the granted folder, never include 'Download'."
     override val parametersJson =
-        """{"type":"object","properties":{"name":{"type":"string","description":"file name, e.g. notes.txt"},$DIRECTORY_ARG_SCHEMA},"required":["name"]}"""
+        """{"type":"object","properties":{"path":{"type":"string","description":"relative path, e.g. notes.txt or notes/todo.txt"},$DIRECTORY_ARG_SCHEMA},"required":["path"]}"""
     override val riskLevel = RiskLevel.ReadOnly
 
     override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
@@ -81,19 +90,21 @@ class FsReadTool : FsTool() {
                 """{"error": "requested directory is not granted (or arguments invalid)"}""",
                 isError = true,
             )
-        val name = runCatching { JSONObject(argumentsJson).getString("name") }.getOrNull()
-            ?: return@withContext ToolResult("""{"error": "missing required argument 'name'"}""", isError = true)
-        access.read(resolved.first, name)
+        val path = pathArg(argumentsJson)
+        validatePath(path)?.let { return@withContext it }
+        access.read(resolved.first, path)
     }
 }
 
 class FsCreateTool : FsTool() {
     override val name = "fs_create"
     override val description =
-        "Creates a new text file in a user-granted directory (SAF). " +
+        "Creates a new text file in a user-granted folder (SAF) by relative path; " +
+            "parent folders must already exist, e.g. 'path': 'probe/notes.txt'; " +
+            "paths are relative to the granted folder, never include 'Download' or the folder name itself. " +
             "Empty by default; pass 'content' to write text. Fails if the file already exists."
     override val parametersJson =
-        """{"type":"object","properties":{"name":{"type":"string","description":"file name, e.g. agent_test.txt"},"content":{"type":"string","description":"optional text content, default empty"},$DIRECTORY_ARG_SCHEMA},"required":["name"]}"""
+        """{"type":"object","properties":{"path":{"type":"string","description":"relative path, e.g. agent_test.txt or probe/agent_test.txt"},"content":{"type":"string","description":"optional text content, default empty"},$DIRECTORY_ARG_SCHEMA},"required":["path"]}"""
     override val riskLevel = RiskLevel.Mutating
 
     override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
@@ -104,11 +115,117 @@ class FsCreateTool : FsTool() {
             )
         val args = runCatching { JSONObject(argumentsJson) }.getOrNull()
             ?: return@withContext ToolResult("""{"error": "invalid JSON arguments"}""", isError = true)
-        val name = args.optString("name").takeIf { it.isNotBlank() }
-            ?: return@withContext ToolResult("""{"error": "missing required argument 'name'"}""", isError = true)
+        val path = pathArg(argumentsJson)
+        validatePath(path)?.let { return@withContext it }
         val content = args.optString("content").takeIf { it.isNotEmpty() } ?: ""
-        access.createTextFile(resolved.first, name, content)
+        access.createTextFile(resolved.first, path, content)
     }
+}
+
+/** Deletes one file by name. Sensitive: the user confirms each file name. */
+class FsDeleteTool : FsTool() {
+    override val name = "fs_delete"
+    override val description =
+        "Deletes a file by relative path from a user-granted folder (SAF). " +
+            "The user confirms each file name before anything is deleted; there is no " +
+            "undo, so read the file first if its content matters."
+    override val parametersJson =
+        """{"type":"object","properties":{"path":{"type":"string","description":"relative path to delete, e.g. old_notes.txt or probe/old.txt"},$DIRECTORY_ARG_SCHEMA},"required":["path"]}"""
+    override val riskLevel = RiskLevel.Sensitive
+
+    override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
+        val path = pathArg(argumentsJson)
+        validatePath(path)?.let { return@withContext it }
+        val resolved = resolveTreeFor(argumentsJson)
+            ?: return@withContext ToolResult(
+                """{"error": "requested directory is not granted (or arguments invalid)"}""",
+                isError = true,
+            )
+        access.delete(resolved.first, path)
+    }
+}
+
+/** Renames one file in place (same directory). */
+class FsRenameTool : FsTool() {
+    override val name = "fs_rename"
+    override val description =
+        "Renames a file inside a user-granted folder (SAF). Give the current " +
+            "relative path and the new file name; it never moves the file to another " +
+            "folder and never overwrites an existing document."
+    override val parametersJson =
+        """{"type":"object","properties":{"path":{"type":"string","description":"current relative path, e.g. probe/old.txt"},"to":{"type":"string","description":"new file name (no folders)"},"directory":{"type":"string","description":"which granted folder to use; optional"}},"required":["path","to"]}"""
+    override val riskLevel = RiskLevel.Mutating
+
+    override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
+        val args = runCatching { JSONObject(argumentsJson) }.getOrNull()
+            ?: return@withContext ToolResult("""{"error": "invalid JSON arguments"}""", isError = true)
+        val path = pathArg(argumentsJson)
+        val to = args.optString("to").trim()
+        validatePath(path)?.let { return@withContext it }
+        validateName(to)?.let { return@withContext it }
+        val resolved = resolveTreeFor(argumentsJson)
+            ?: return@withContext ToolResult(
+                """{"error": "requested directory is not granted (or arguments invalid)"}""",
+                isError = true,
+            )
+        access.rename(resolved.first, path, to)
+    }
+}
+
+/** Creates a subdirectory inside the granted tree. */
+class FsMkdirTool : FsTool() {
+    override val name = "fs_mkdir"
+    override val description =
+        "Creates a folder inside a user-granted folder (SAF); 'path' may itself " +
+            "contain a parent, e.g. 'probe/logs'. Does not replace an existing folder."
+    override val parametersJson =
+        """{"type":"object","properties":{"path":{"type":"string","description":"new folder path, relative to the granted folder"},"directory":{"type":"string","description":"which granted folder to use; optional"}},"required":["path"]}"""
+    override val riskLevel = RiskLevel.Mutating
+
+    override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
+        val path = pathArg(argumentsJson)
+        validatePath(path)?.let { return@withContext it }
+        val resolved = resolveTreeFor(argumentsJson)
+            ?: return@withContext ToolResult(
+                """{"error": "requested directory is not granted (or arguments invalid)"}""",
+                isError = true,
+            )
+        access.createDir(resolved.first, path)
+    }
+}
+
+/** A single file/folder name: no separators, no "..", bounded length. */
+private fun validateName(name: String): ToolResult? {
+    if (name.isEmpty()) return ToolResult("""{"error": "missing required argument 'to'"}""", isError = true)
+    if (name.length > 120) return ToolResult("""{"error": "name is longer than 120 characters"}""", isError = true)
+    if (name.contains("/") || name.contains("\\") || name == "." || name == "..") {
+        return ToolResult(
+            """{"error": "the new name must be a file name, not a path"}""",
+            isError = true,
+        )
+    }
+    return null
+}
+
+/**
+ * A relative path: at most 8 segments, each a plain name. ".." and leading
+ * separators are rejected so the tools can never escape the granted tree.
+ */
+private fun validatePath(path: String): ToolResult? {
+    if (path.isEmpty()) return ToolResult("""{"error": "missing required argument 'path'"}""", isError = true)
+    val segments = path.split("/")
+    if (path.startsWith("/") || path.contains("\\") || segments.size > 8) {
+        return ToolResult("""{"error": "path must be relative and inside the granted folder"}""", isError = true)
+    }
+    segments.forEach { segment ->
+        if (segment.length > 120) {
+            return ToolResult("""{"error": "name is longer than 120 characters"}""", isError = true)
+        }
+        if (segment.isEmpty() || segment == "." || segment == "..") {
+            return ToolResult("""{"error": "path must be relative and inside the granted folder"}""", isError = true)
+        }
+    }
+    return null
 }
 
 /**
@@ -123,7 +240,11 @@ object FsToolsProvider {
         findTree: (labelSuffix: String) -> android.net.Uri?,
     ): List<Tool> {
         val access = FsAccess(context)
-        val tools = listOf(FsListTool(), FsReadTool(), FsCreateTool(), DownloadsCreateTool(context))
+        val tools = listOf(
+            FsListTool(), FsReadTool(), FsCreateTool(),
+            FsDeleteTool(), FsRenameTool(), FsMkdirTool(),
+            DownloadsCreateTool(context),
+        )
         tools.forEach {
             (it as? FsTool)?.access = access
             (it as? FsTool)?.grantedTree = grantedTree
