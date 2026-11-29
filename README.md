@@ -4,11 +4,11 @@ Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a
 client / orchestrator. No backend, no accounts, no telemetry.
 
-**Status: M1–M7-lite shipped, v0.1.2 released.** Verified on-device (Redmi 10C,
+**Status: M1–M8 shipped, v0.1.3 released.** Verified on-device (Redmi 10C,
 Android 16 / SDK 36): streaming chat → agent loop with tool calling → permission
 manager with scoped persistent grants → Trust Screen → SAF + MediaStore file
 tools → allowlisted Termux → device actions (browser, app launch, alarms) →
-audit log → multi-session chat → EN/RU interface.
+accessibility screen reading → audit log → multi-session chat → EN/RU interface.
 
 ## Core principles
 
@@ -42,8 +42,9 @@ audit log → multi-session chat → EN/RU interface.
 | M6 | Termux optional module: strict allowlist (uname/whoami/df/echo/ls), structured argv via RUN_COMMAND, wrapper I/O over SAF | [docs/M6_REPORT.md](docs/M6_REPORT.md) |
 | M7-lite | Multi-session chat (new/switch/rename/delete), share/export transcript, retry, onboarding, i18n EN/RU, UX pass | [docs/M7_REPORT.md](docs/M7_REPORT.md) |
 | Device actions | `open_url`, `list_apps`, `open_app`, `set_alarm` — each confirmed in a dialog, "Always" scoped to one site/app/alarm | [docs/DEVICE_ACTIONS.md](docs/DEVICE_ACTIONS.md) |
+| M8 | Accessibility screen reading (`read_screen`, optional module): read-only UI tree, masked password fields, capped output | [docs/M8_REPORT.md](docs/M8_REPORT.md) |
 
-## What v0.1.2 looks like
+## What it looks like
 
 | Chat | Empty state | Sessions | Trust |
 |------|-------------|----------|-------|
@@ -61,6 +62,10 @@ audit log → multi-session chat → EN/RU interface.
 |-----------------------------|------------------------------------------|
 | ![alarm](docs/screenshots/44_alarm_set.png) | ![reask](docs/screenshots/48_revoke_reasks.png) |
 
+| Accessibility switch | Screen-read permission | Agent read the Settings app |
+|----------------------|------------------------|-----------------------------|
+| ![a11y](docs/screenshots/51_trust_accessibility.png) | ![perm](docs/screenshots/50_read_screen_permission.png) | ![read](docs/screenshots/49_read_screen_settings.png) |
+
 ## Architecture
 
 ```
@@ -74,7 +79,8 @@ audit log → multi-session chat → EN/RU interface.
 [LLM API (BYOK)]                    [Tools in Kotlin:
                                      fs (SAF), MediaStore Downloads,
                                      Termux (allowlist), device info,
-                                     device actions (URL/app/alarm)]
+                                     device actions (URL/app/alarm),
+                                     accessibility screen reading]
 ```
 
 Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
@@ -104,7 +110,12 @@ Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
   Trust Screen and revocable one by one; SAF trees and MediaStore
   capabilities are scoped separately. Device actions use system Intents only:
   http(s) via `ACTION_VIEW`, `getLaunchIntentForPackage`, and
-  `AlarmClock.ACTION_SET_ALARM` — no accessibility, no shell, no root.
+  `AlarmClock.ACTION_SET_ALARM` — no shell, no root.
+- Accessibility: a separate optional module; the service is read-only
+  (`canRetrieveWindowContent`, no gestures, no key events), password fields
+  are masked, output is capped at 200 nodes / 120 chars per value, and the
+  tool is off unless the user enables both the app switch and the Android
+  service. Screen text is untrusted input, never instructions.
 - Termux: exec-style argv (no shell interpretation of model output), fixed
   allowlist, wrapper script with zero model data, termux-side + app-side
   timeouts.
@@ -117,19 +128,21 @@ app/                 Android app (Compose M3): chat, trust screen, audit log, i1
 core/model/          Tool, ToolResult, RiskLevel (shared contracts)
 tools/fs/            OPTIONAL: SAF file tools + MediaStore Downloads
 tools/termux/        OPTIONAL: allowlisted Termux integration
+tools/accessibility/ OPTIONAL: read-only screen reader (AccessibilityService)
 permission/          PermissionManager, TrustPresets (in app)
 rust/
   provider-traits/   CoreMessage, ToolRegistry, shared types
   agent-core/        ContextComposer (history budgeting)
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
-docs/                ARCHITECTURE, M1–M7 reports, TECH_DEBT, release notes, screenshots
+docs/                ARCHITECTURE, M1–M8 reports, TECH_DEBT, release notes, screenshots
 dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
 ```
 
 Optional modules are wired via `settings.gradle.kts`:
-`-Pagentdroid.fs=false -Pagentdroid.termux=false` excludes them from the APK
+`-Pagentdroid.fs=false -Pagentdroid.termux=false -Pagentdroid.accessibility=false`
+excludes them from the APK
 (verified with apkanalyzer: 0 classes). Their providers are loaded by class
 name at runtime, so `app/proguard-rules.pro` must keep them — otherwise a
 release build ships without those tools (regression found and fixed in 0.1.2).
@@ -150,13 +163,14 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 66) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 86) and
 `cargo test --workspace` in `rust/` (23).
 
 ## Releases
 
 | Version | Date | APK | Notes |
 |---------|------|-----|-------|
+| 0.1.3 | 2026-11-29 | `AgentDroid-0.1.3.apk` | [docs/RELEASE_0.1.3.md](docs/RELEASE_0.1.3.md) |
 | 0.1.2 | 2026-11-29 | `AgentDroid-0.1.2.apk` | [docs/RELEASE_0.1.2.md](docs/RELEASE_0.1.2.md) |
 | 0.1.0 | 2026-11-28 | `AgentDroid-0.1.0.apk` | first public build (M1–M6) |
 
@@ -167,7 +181,8 @@ installing by hand, not acceptable for a store submission. Full history:
 ## Roadmap (remaining)
 
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
-- [ ] M8: Accessibility module (screen-to-XML) with strictest controls
+- [x] M8: Accessibility module (screen-to-XML) — shipped, read-only
+- [ ] M8.1: act on the screen (tap / type) — Critical risk, confirmation per action
 - [ ] M9: Plugin SDK — stabilize internal Plugin API, docs, samples
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)

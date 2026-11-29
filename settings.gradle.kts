@@ -44,3 +44,14 @@ if ((termuxEnabled ?: termuxDefault ?: "true").toBoolean() &&
     include(":tools:termux")
 }
 
+// M7: :tools:accessibility is another OPTIONAL module (agentdroid.accessibility).
+// Without it the APK has no accessibility service at all — the OS never lists
+// AgentDroid under Accessibility, and no screen-reading code ships.
+val a11yEnabled: String? = gradle.startParameter.projectProperties["agentdroid.accessibility"]
+val a11yDefault = settingsDir.resolve("gradle.properties").let { f ->
+    if (f.exists()) f.readLines().firstOrNull { it.startsWith("agentdroid.accessibility=") }?.substringAfter("=") else null
+}
+if ((a11yEnabled ?: a11yDefault ?: "true").toBoolean()) {
+    include(":tools:accessibility")
+}
+

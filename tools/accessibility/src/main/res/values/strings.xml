@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="accessibility_service_label">AgentDroid screen reader</string>
+    <string name="accessibility_service_description">Lets the AgentDroid agent read the screen as text (window title and UI element tree) so it can answer questions about what is currently shown. It never clicks, types, or changes anything, and cannot read password fields.</string>
+</resources>

@@ -13,8 +13,8 @@ android {
         applicationId = "app.agentdroid"
         minSdk = 26
         targetSdk = 35
-        versionCode = 3
-        versionName = "0.1.2"
+        versionCode = 4
+        versionName = "0.1.3"
     }
 
     buildTypes {
@@ -63,6 +63,9 @@ dependencies {
     }
     if (findProject(":tools:termux") != null) {
         implementation(project(":tools:termux"))
+    }
+    if (findProject(":tools:accessibility") != null) {
+        implementation(project(":tools:accessibility"))
     }
 
     // UniFFI generated bindings live in src/main/java/uniffi/agentdroid_ffi

@@ -76,7 +76,8 @@ object TermuxOps {
             binary = "$TERMUX_PREFIX/ls",
             argRules = listOf(ArgRule("path", Regex("""/[A-Za-z0-9._/\-]+"""), required = false, maxLen = 300)),
             maxArgs = 1,
-            description = "Lists a directory inside the Termux environment (absolute path, no traversal).",
+            description = "Lists a directory inside the Termux environment " +
+                "(absolute path; \".\" and \"..\" segments are rejected).",
         ),
     ).associateBy { it.name }
 
@@ -117,6 +118,11 @@ object TermuxOps {
             if (!rule.pattern.matches(value)) {
                 return Validation.Rejected("argument '${rule.name}' contains characters outside the allowed set")
             }
+            // A path pattern of [A-Za-z0-9._/-] still admits ".." and "//",
+            // so paths get an explicit traversal check (TECH_DEBT #26).
+            if (op == "ls" && !isSafePath(value)) {
+                return Validation.Rejected("argument 'path' must be a plain absolute path: no '..', '.' or '//' segments")
+            }
             argv.add(value)
         }
         // Reject any extra unnamed args beyond declared rules.
@@ -124,6 +130,14 @@ object TermuxOps {
             return Validation.Rejected("unexpected extra arguments for op '$op'")
         }
         return Validation.Ok(known, argv)
+    }
+
+    /** Absolute, normalized path with no "." / ".." / empty segments. */
+    fun isSafePath(path: String): Boolean {
+        if (!path.startsWith("/")) return false
+        if (path.contains("//")) return false
+        if (path.length > 1 && path.endsWith("/")) return false
+        return path.split('/').drop(1).all { it.isNotEmpty() && it != "." && it != ".." }
     }
 
     /**

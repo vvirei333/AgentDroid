@@ -120,7 +120,7 @@ class TrustPresetsTest {
     }
 
     @Test
-    fun `findTreeByLabel matches by path suffix only`() {
+    fun `findTreeByLabel matches the full path exactly`() {
         val pm = PermissionManager(context)
         pm.addTreeGrant(context, fakeTree("Download/AgentDroid"))
         assertEquals(
@@ -128,6 +128,30 @@ class TrustPresetsTest {
             pm.findTreeByLabel("Download/AgentDroid"),
         )
         assertNull(pm.findTreeByLabel("Pictures/Nope"))
+    }
+
+    @Test
+    fun `findTreeByLabel never matches a longer path by suffix`() {
+        // TECH_DEBT #25: "AgentDroid" used to match "Download/NotAgentDroid".
+        val pm = PermissionManager(context)
+        pm.addTreeGrant(context, fakeTree("Download/NotAgentDroid"))
+        assertNull(pm.findTreeByLabel("AgentDroid"))
+        assertNull(pm.findTreeByLabel("NotAgentDroid"))
+        assertNull(pm.findTreeByLabel("xDownload/NotAgentDroid"))
+        assertEquals(
+            fakeTree("Download/NotAgentDroid"),
+            pm.findTreeByLabel("Download/NotAgentDroid"),
+        )
+    }
+
+    @Test
+    fun `revokeTrees clears every directory`() {
+        val pm = PermissionManager(context)
+        pm.addTreeGrant(context, fakeTree("Download/AgentDroid"))
+        pm.addTreeGrant(context, fakeTree("Documents/AgentDroid"))
+        pm.revokeTrees()
+        assertTrue(pm.listTreeGrants().isEmpty())
+        assertNull(PermissionManager(context).grantedTree()) // persisted state too
     }
 
     @Test

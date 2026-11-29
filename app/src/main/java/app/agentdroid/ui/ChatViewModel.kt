@@ -30,6 +30,7 @@ import app.agentdroid.core.tools.ToolRegistry
 import app.agentdroid.permission.Decision
 import app.agentdroid.permission.Grant
 import app.agentdroid.permission.PermissionManager
+import app.agentdroid.permission.PlatformCapabilities
 import app.agentdroid.permission.ToolPolicy
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
@@ -263,6 +264,27 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         } catch (e: Throwable) {
             AppLog.e("ChatViewModel", "termux module failed to load — termux tools disabled", e)
         }
+        // Optional :tools:accessibility (screen reading, user-enabled in OS settings).
+        try {
+            val providerClass = Class.forName("app.agentdroid.tools.accessibility.AccessibilityToolsProvider")
+            val instance = providerClass.getDeclaredField("INSTANCE").get(null)
+            val provide = providerClass.getDeclaredMethod(
+                "provide",
+                Context::class.java,
+                kotlin.jvm.functions.Function0::class.java,
+            )
+            @Suppress("UNCHECKED_CAST")
+            val a11yTools = provide.invoke(
+                instance, context,
+                { permissions.isCapabilityEnabled("accessibility_enabled") },
+            ) as List<Tool>
+            tools += a11yTools
+            AppLog.i("ChatViewModel", "accessibility tools registered: ${a11yTools.map { it.name }}")
+        } catch (e: ClassNotFoundException) {
+            AppLog.i("ChatViewModel", "accessibility module not present in this build — screen tools disabled")
+        } catch (e: Throwable) {
+            AppLog.e("ChatViewModel", "accessibility module failed to load — screen tools disabled", e)
+        }
         return tools
     }
 
@@ -277,10 +299,21 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
                 ?: return ToolResult("""{"error": "unknown tool '$toolName'"}""", isError = true)
 
             val target = ToolTargets.of(toolName, argumentsJson)
+            val platformOk = platformGrantOk(toolName)
+            // A missing capability switch cannot be fixed by answering the
+            // dialog: the tool would run and fail. Fail closed right here with
+            // a reason the model can relay. (Not applied to fs_*/termux_run —
+            // there the dialog also collects the missing folder.)
+            if (!platformOk && !toolRequiresTree(toolName)) {
+                val reason = "platform capability off: '$toolName' is disabled in Settings → Trust"
+                AppLog.w("ChatViewModel", reason)
+                audit.append("DENIED", toolName, reason)
+                return ToolResult("""{"error": ${jsonStr(reason)}}""", isError = true)
+            }
             val decision = permissions.evaluate(
                 toolName,
                 tool.riskLevel,
-                hasPlatformGrant = platformGrantOk(toolName),
+                hasPlatformGrant = platformOk,
                 target = target,
             )
             AppLog.i("ChatViewModel", "permission for $toolName: $decision")
@@ -339,20 +372,17 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
         is Decision.NeedsUser -> decision.reason
     }
 
+    /** Tools that need a granted SAF directory for their I/O. */
     private fun toolRequiresTree(toolName: String) =
-        toolName.startsWith("fs_") || toolName.startsWith("termux_run")
+        toolName.startsWith("fs_") || toolName == "termux_run"
 
-    /** Platform-side capability check per tool scope (M4/M6: scoped grants). */
-    private fun platformGrantOk(toolName: String): Boolean = when {
-        toolRequiresTree(toolName) -> permissions.grantedTree() != null
-        // MediaStore Downloads is bound to its own capability switch.
-        toolName == "downloads_create" ->
-            permissions.isCapabilityEnabled("downloads_mediastore")
-        // Termux execution: capability switch AND a granted I/O directory.
-        toolName == "termux_run" ->
-            permissions.isCapabilityEnabled("termux_enabled") && permissions.grantedTree() != null
-        else -> true
-    }
+    /** Platform-side capability check per tool (M4/M6/M7: scoped grants). */
+    private fun platformGrantOk(toolName: String): Boolean =
+        PlatformCapabilities.hasGrant(
+            toolName,
+            hasTree = permissions.grantedTree() != null,
+            isCapabilityEnabled = permissions::isCapabilityEnabled,
+        )
 
     private suspend fun executeTool(tool: Tool, argumentsJson: String): ToolResult {
         AppLog.i("ChatViewModel", "executing tool: ${tool.name} [${tool.riskLevel}]")

@@ -122,6 +122,9 @@ interface Strings {
     val downloadsDesc: String
     val termux: String
     val termuxDesc: String
+    val accessibility: String
+    val accessibilityDesc: String
+    val openAccessibilitySettings: String
     val revokeAll: String
     val revokeAllTitle: String
     val revokeAllBody1: String
@@ -271,6 +274,12 @@ object En : Strings {
         "Lets the agent run a short allowlisted set of commands " +
             "(uname, whoami, df, echo, ls) inside the Termux app. Requires Termux " +
             "installed and its RUN_COMMAND permission granted."
+    override val accessibility = "Screen reading (Accessibility)"
+    override val accessibilityDesc =
+        "Lets the agent read what is on screen as text. Read-only: no taps, no " +
+            "typing, password fields masked. The AgentDroid service must also be " +
+            "enabled in Android Accessibility settings."
+    override val openAccessibilitySettings = "Open Android Accessibility settings"
     override val revokeAll = "Revoke all trust"
     override val revokeAllTitle = "Revoke all trust"
     override val revokeAllBody1 = "This resets ALL tool grants to \"Confirm each time\","
@@ -432,6 +441,12 @@ object Ru : Strings {
         "Позволяет агенту выполнять короткий белый список команд " +
             "(uname, whoami, df, echo, ls) внутри приложения Termux. Нужен установленный " +
             "Termux и выданное разрешение RUN_COMMAND."
+    override val accessibility = "Чтение экрана (доступность)"
+    override val accessibilityDesc =
+        "Агент видит, что сейчас на экране, в виде текста. Только чтение: без " +
+            "нажатий и ввода, поля паролей скрыты. Службу AgentDroid нужно включить " +
+            "в настройках доступности Android."
+    override val openAccessibilitySettings = "Открыть настройки доступности"
     override val revokeAll = "Отозвать все права"
     override val revokeAllTitle = "Отозвать все права"
     override val revokeAllBody1 = "Все права инструментов вернутся к «Спрашивать каждый раз»,"

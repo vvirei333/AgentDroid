@@ -72,6 +72,28 @@ class TermuxOpsTest {
     }
 
     @Test
+    fun `ls rejects traversal hiding inside a longer path`() {
+        // TECH_DEBT #26: the character whitelist admits "..", so the path
+        // needs an explicit segment check.
+        listOf(
+            "/data/data/com.termux/files/home/../../etc",
+            "/data/data/./com.termux",
+            "/data/data/com.termux//files",
+            "/data/data/com.termux/files/..",
+        ).forEach { path ->
+            assertTrue(
+                "should reject $path",
+                TermuxOps.validate("""{"op":"ls","args":["$path"]}""") is TermuxOps.Validation.Rejected,
+            )
+        }
+        // A dotted-but-legitimate name is still fine.
+        assertTrue(
+            TermuxOps.validate("""{"op":"ls","args":["/data/data/com.termux/files/home/x..y"]}""")
+                is TermuxOps.Validation.Ok,
+        )
+    }
+
+    @Test
     fun `extra arguments are rejected`() {
         assertTrue(TermuxOps.validate("""{"op":"uname","args":["a","b"]}""") is TermuxOps.Validation.Rejected)
     }

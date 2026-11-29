@@ -1,0 +1,66 @@
+package app.agentdroid.permission
+
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class PlatformCapabilitiesTest {
+
+    private fun caps(vararg enabled: String): (String) -> Boolean =
+        { id -> id in enabled }
+
+    @Test
+    fun `file tools need a granted tree`() {
+        assertTrue(PlatformCapabilities.hasGrant("fs_read", true, caps()))
+        assertFalse(PlatformCapabilities.hasGrant("fs_read", false, caps()))
+        assertFalse(PlatformCapabilities.hasGrant("fs_create", false, caps()))
+    }
+
+    @Test
+    fun `termux_run requires BOTH the capability and a tree`() {
+        // TECH_DEBT #21: the tree check used to shadow the capability check,
+        // so termux_run was allowed whenever any directory was granted.
+        assertFalse(PlatformCapabilities.hasGrant("termux_run", true, caps()))
+        assertFalse(PlatformCapabilities.hasGrant("termux_run", false, caps("termux_enabled")))
+        assertTrue(PlatformCapabilities.hasGrant("termux_run", true, caps("termux_enabled")))
+        // ... and enabling the capability alone is not enough either.
+        assertFalse(
+            PlatformCapabilities.hasGrant("termux_run", true, caps("downloads_mediastore")),
+        )
+    }
+
+    @Test
+    fun `termux_status does not need a directory`() {
+        assertTrue(PlatformCapabilities.hasGrant("termux_status", false, caps("termux_enabled")))
+        assertFalse(PlatformCapabilities.hasGrant("termux_status", false, caps()))
+    }
+
+    @Test
+    fun `downloads_create is bound to its own switch`() {
+        assertTrue(
+            PlatformCapabilities.hasGrant("downloads_create", false, caps("downloads_mediastore")),
+        )
+        assertFalse(PlatformCapabilities.hasGrant("downloads_create", true, caps("termux_enabled")))
+    }
+
+    @Test
+    fun `screen reading needs the accessibility capability`() {
+        assertTrue(PlatformCapabilities.hasGrant("read_screen", false, caps("accessibility_enabled")))
+        assertFalse(PlatformCapabilities.hasGrant("read_screen", false, caps("termux_enabled")))
+    }
+
+    @Test
+    fun `unknown tools are denied by default`() {
+        // TECH_DEBT #24: the old implementation returned true for anything it
+        // did not know, silently auto-allowing new tools under a persistent grant.
+        assertFalse(PlatformCapabilities.hasGrant("future_tool", true, caps("termux_enabled")))
+        assertFalse(PlatformCapabilities.hasGrant("", true, caps("downloads_mediastore")))
+    }
+
+    @Test
+    fun `device actions need no platform capability`() {
+        listOf("get_device_info", "list_apps", "open_url", "open_app", "set_alarm").forEach {
+            assertTrue(it, PlatformCapabilities.hasGrant(it, false, caps()))
+        }
+    }
+}

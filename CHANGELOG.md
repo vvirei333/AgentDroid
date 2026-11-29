@@ -4,15 +4,41 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
-## [Unreleased]
+## [0.1.3] — 2026-11-29
+
+`versionCode 4` · `versionName 0.1.3` · APK `AgentDroid-0.1.3.apk` (debug-signed)
 
 ### Added
 
-- Trust Screen now lists the "Always allowed" targets (site / app / alarm) the
-  user created from the confirmation dialog, each with its own **Revoke**.
-  Revoking one asks again next time and leaves the others untouched.
-- `PermissionManager.revokeTargetGrant(tool, target)` + 2 unit tests
-  (68 Kotlin tests total).
+- **M8: accessibility screen reading** (`read_screen`, optional `:tools:accessibility`
+  module). Read-only UI tree as compact text: class, visible text, content
+  description, view id, screen bounds and tappable/editable flags. Password
+  fields are masked, text is capped at 120 chars / 200 nodes, and screen text is
+  marked as untrusted data. Requires BOTH the app capability switch and the
+  user-enabled Android accessibility service.
+- Trust Screen: "Always allowed: sites and apps" section listing every per-target
+  grant with an individual **Revoke** (`revokeTargetGrant`).
+
+### Security
+
+- ToolHost platform grants are now a **fail-closed allowlist** (`PlatformCapabilities`):
+  a tool not named there gets no grant (was `else -> true`).
+- The Termux capability switch is actually consulted for `termux_run` (it was
+  shadowed by the file-tool branch, so only registration-time gating worked).
+- `revokeTrees()` releases the persistable SAF URI permissions instead of only
+  forgetting them.
+- `findTreeByLabel()` matches the full path exactly — `Download/NotAgentDroid` no
+  longer answers to "AgentDroid".
+- Termux `ls` rejects `..` / `.` / `//` segments and trailing slashes.
+- Dead `ToolPolicy.scopes` field removed (it implied scoping that never existed).
+- A tool whose platform capability is off now fails closed **without** a pointless
+  confirmation dialog: the agent gets a precise reason ("platform capability off …")
+  and tells the user what to enable.
+
+### Tests
+
+- Kotlin 86/86 (was 68): +8 `ScreenTree` renderer, +7 `PlatformCapabilities`,
+  +2 tree-grant scoping, +1 Termux traversal.
 
 ## [0.1.2] — 2026-11-29
 

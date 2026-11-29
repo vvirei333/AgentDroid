@@ -17,3 +17,4 @@
 # tools while the debug build had them). Keep names AND members.
 -keep class app.agentdroid.tools.fs.** { *; }
 -keep class app.agentdroid.tools.termux.** { *; }
+-keep class app.agentdroid.tools.accessibility.** { *; }

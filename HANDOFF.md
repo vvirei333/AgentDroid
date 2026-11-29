@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-29 (релиз v0.1.2). Прочитай это, потом docs/ARCHITECTURE.md, docs/M7_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-29 (релиз v0.1.3). Прочитай это, потом docs/ARCHITECTURE.md, docs/M8_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -11,10 +11,10 @@
 
 - Локальный репо: `F:\My Projects\AgentDroid` (Windows, Git Bash)
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
-- Релиз: **v0.1.2** собран и проверен на устройстве (2026-11-29), APK —
-  `dist/AgentDroid-0.1.2.apk`, релиз-ноты — `docs/RELEASE_0.1.2.md`, история —
-  `CHANGELOG.md`. Тег `v0.1.0` уже есть; `v0.1.2` — по готовности пуша.
-- main: 19 коммитов; последний `c49eb9e` (i18n) + релизный коммит 0.1.2
+- Релиз: **v0.1.3** собран и проверен на устройстве (2026-11-29), APK —
+  `dist/AgentDroid-0.1.3.apk`, релиз-ноты — `docs/RELEASE_0.1.3.md`, история —
+  `CHANGELOG.md`. Теги: `v0.1.0`, `v0.1.2`, `v0.1.3`.
+- main: последний коммит — M8 + security-долги (см. `git log --oneline`).
 - Пользователь: русскоязычный, общается неформально ("бро"), хочет честные
   отчёты (что сделано/что нет), фикс архитектурных блокеров ДО воркараундов,
   отчёт по каждому milestone (implementation/tests/E2E evidence/limitations/debt)
@@ -36,7 +36,8 @@
 | — | Релиз v0.1.0 (APK на GitHub Releases, R8, debug-signed) | ✅ |
 | — | Релиз v0.1.2: i18n + UX + фикс R8-обрезки инструментов | ✅ собран, проверен |
 | M7 | DeX/desktop UX (multi-panel, shortcuts) | ❌ НЕ НАЧАТ |
-| M8 | Accessibility module (screen-to-XML) | ❌ НЕ НАЧАТ |
+| M8 | Accessibility: `read_screen` (optional module, read-only, пароли маскируются) | ✅ E2E: прочитан экран системных настроек, релизный APK |
+| M8.1 | Действия на экране (tap/type) — Critical, подтверждение на каждое | ❌ НЕ НАЧАТ |
 | M9 | Plugin SDK | ❌ НЕ НАЧАТ |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
@@ -81,13 +82,29 @@ UI → ChatViewModel.send → FfiChatClient.send → Rust ChatRuntime.send_messa
   «не находят» часы, браузер и приложения; плюс нужен
   `com.android.alarm.permission.SET_ALARM`, иначе Google Clock кидает
   SecurityException (оба бага пойманы на устройстве 2026-11-29).
-- `tools/fs`, `tools/termux` — optional модули, reflection loading
-  (FsToolsProvider/TermuxToolsProvider), exclusion через `-Pagentdroid.fs=false` и т.п.
+- `tools/fs`, `tools/termux`, `tools/accessibility` — optional модули, reflection loading
+  (FsToolsProvider/TermuxToolsProvider/AccessibilityToolsProvider), exclusion через
+  `-Pagentdroid.fs=false`, `-Pagentdroid.termux=false`, `-Pagentdroid.accessibility=false`.
   **Важно 1**: app/build.gradle.kts должен иметь conditional `implementation(project(...))`
   (была ошибка: модуль собирается, но не в APK — проверяй apkanalyzer)
   **Важно 2**: рефлексия по имени класса невидима R8 → без keep-правил
   `-keep class app.agentdroid.tools.fs.** { *; }` (и `.termux.**`) релизный APK
   теряет эти инструменты (баг 0.1.0, фикс в 0.1.2, `app/proguard-rules.pro`)
+- **M8 screen reading** (`tools/accessibility`, инструмент `read_screen`):
+  `ScreenReaderService` — AccessibilityService только с `canRetrieveWindowContent`
+  (без жестов, без key events); `UiNode`/`ScreenTree` — чистая функция рендера
+  (юнит-тесты без Android), `ScreenTools.kt` — инструмент + provider.
+  Два гейта: capability `accessibility_enabled` в Trust Screen + служба в
+  системных настройках; вызов всё равно идёт через PermissionManager (ASK) и
+  `PlatformCapabilities`. Поля паролей → `<password field>`, 120 симв./узел,
+  200 узлов, текст помечен как недоверенный. Для теста на устройстве:
+  ```
+  adb shell settings put secure enabled_accessibility_services \
+    app.agentdroid/app.agentdroid.tools.accessibility.ScreenReaderService
+  adb shell settings put secure accessibility_enabled 1
+  ```
+  Служба НЕ выключается из приложения: после отзыва capability она остаётся
+  включённой в системе (TECH_DEBT #36), приложение только открывает настройки.
 - `app/.../ui/i18n/Strings.kt` — `interface Strings` + `object En` / `object Ru`,
   `enum Lang`, `object AppLocale` (SharedPreferences `agentdroid_ui`/`ui_language`),
   `LocalStrings` (`staticCompositionLocalOf`). Переводы НЕ в `strings.xml`
@@ -137,7 +154,7 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 ./gradlew assembleDebug -Pagentdroid.fs=false   # проверка модульности
 ```
 
-Тесты: Kotlin 66/66 (app 47, fs 4, termux 15 включая Robolectric), Rust 23/23.
+Тесты: Kotlin 86/86 (app 58, fs 4, termux 16, accessibility 8), Rust 23/23.
 
 ## 6a. Как собрать релиз 0.1.x (проверенный порядок)
 

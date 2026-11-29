@@ -186,6 +186,7 @@ fun TrustSection(knownTools: List<Tool>) {
     val capabilities = listOf(
         Triple("downloads_mediastore", s.downloads, s.downloadsDesc),
         Triple("termux_enabled", s.termux, s.termuxDesc),
+        Triple("accessibility_enabled", s.accessibility, s.accessibilityDesc),
     )
     capabilities.forEach { (id, title, description) ->
         val enabled = remember(revision, id) { permissions.isCapabilityEnabled(id) }
@@ -206,6 +207,16 @@ fun TrustSection(knownTools: List<Tool>) {
                 revision++
             })
         }
+    }
+
+    // The app capability only makes the tool usable; the OS service is a
+    // separate, stronger switch owned by Android Settings.
+    if (remember(revision) { permissions.isCapabilityEnabled("accessibility_enabled") }) {
+        TextButton(onClick = {
+            val intent = android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)
+                .addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)
+            runCatching { context.startActivity(intent) }
+        }) { Text(s.openAccessibilitySettings) }
     }
 
     // -- Revoke everything (M5) --------------------------------------------------

@@ -40,8 +40,8 @@ enum class Grant {
     ALLOW_PERSISTENT,
 }
 
-/** Persisted policy for one tool. */
-data class ToolPolicy(val grant: Grant, val scopes: Set<String> = emptySet())
+/** Persisted policy for one tool. Scope lives in the grant itself: see [Grant]. */
+data class ToolPolicy(val grant: Grant)
 
 /**
  * Central Permission Manager.
@@ -110,12 +110,28 @@ class PermissionManager(context: Context) {
     /** All granted trees. Each grant is one directory — per-directory scopes. */
     fun listTreeGrants(): List<Uri> = synchronized(treeUris) { treeUris.toList() }
 
-    /** Finds a granted tree whose decoded path ends with [labelSuffix]. */
-    fun findTreeByLabel(labelSuffix: String): Uri? {
-        val wanted = labelSuffix.trimEnd('/').lowercase()
+    /**
+     * Finds a granted tree by its FULL decoded path, e.g. "Download/AgentDroid".
+     *
+     * Matching is exact, never a suffix: "Download/AgentDroid" must not resolve
+     * to "Download/NotAgentDroid", and traversal-looking labels never resolve.
+     */
+    fun findTreeByLabel(labelPath: String): Uri? {
+        val wanted = labelPath.trim().trim('/')
+        if (wanted.isEmpty()) return null
+        if (wanted.contains('\\') || wanted.contains(':')) return null
+        if (wanted.split('/').any { it == ".." || it == "." || it.isEmpty() }) return null
         return listTreeGrants().lastOrNull { uri ->
-            treePath(uri).lowercase().endsWith(wanted)
+            treeRelativePath(uri).equals(wanted, ignoreCase = true)
         }
+    }
+
+    /** Decoded path inside the volume, e.g. "Download/AgentDroid". */
+    private fun treeRelativePath(uri: Uri): String {
+        val decoded = treePath(uri)
+        val colon = decoded.indexOf(':')
+        val path = if (colon >= 0) decoded.substring(colon + 1) else decoded
+        return path.trim('/')
     }
 
     /** Human-readable path of a tree URI, e.g. "Download/AgentDroid". */
@@ -139,9 +155,28 @@ class PermissionManager(context: Context) {
         }
     }
 
+    /**
+     * Revokes every granted directory AND drops the platform-side persistable
+     * URI permissions. Without the release the OS keeps our access even though
+     * the app forgot the grant — a revoked directory would still be readable by
+     * a SAF URI if one leaked (TECH_DEBT #22).
+     */
     fun revokeTrees() {
-        synchronized(treeUris) { treeUris.clear() }
+        val granted = synchronized(treeUris) {
+            val copy = treeUris.toList()
+            treeUris.clear()
+            copy
+        }
         prefs.edit().remove(KEY_TREES).apply()
+        granted.forEach { uri ->
+            runCatching {
+                appContext.contentResolver.releasePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
+        }
     }
 
     /** Resets every tool policy to ASK and disables all capabilities. */
@@ -172,14 +207,13 @@ class PermissionManager(context: Context) {
         }
         return runCatching {
             val obj = JSONObject(raw)
-            ToolPolicy(
-                grant = Grant.valueOf(obj.getString("grant")),
-                scopes = obj.optJSONArray("scopes")?.let { a -> (0 until a.length()).map { a.getString(it) }.toSet() } ?: emptySet(),
-            )
+            // Old builds persisted an unused "scopes" array; it is ignored
+            // (and dropped on the next write) instead of being trusted.
+            ToolPolicy(grant = Grant.valueOf(obj.getString("grant")))
         }.getOrDefault(ToolPolicy(Grant.ASK))
     }
 
-    /** Persists a user-made grant decision, optionally scope-bound. */
+    /** Persists a user-made grant decision for one tool. */
     fun setPolicy(toolName: String, policy: ToolPolicy) {
         when (policy.grant) {
             Grant.ALLOW_SESSION -> {
@@ -192,10 +226,7 @@ class PermissionManager(context: Context) {
             }
             else -> {
                 sessionGrants.remove(toolName)
-                val obj = JSONObject().apply {
-                    put("grant", policy.grant.name)
-                    put("scopes", JSONArray(policy.scopes.toList()))
-                }
+                val obj = JSONObject().put("grant", policy.grant.name)
                 prefs.edit().putString(policyKey(toolName), obj.toString()).apply()
             }
         }
