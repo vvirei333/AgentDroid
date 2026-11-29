@@ -97,10 +97,10 @@
 
 ## M13.5 Plugin API (добавлено 2026-11-29)
 
-42. **Загрузчика плагинов нет** — API v1 (`ToolSpec`, `PluginManifestCodec`,
-   `PluginTargetExtractor`) заморожен и покрыт тестами, но APK-плагин нельзя
-   установить/подключить; M14: bound service, allowlist SHA-256 сертификатов,
-   проверка `plugin.id` == package name, таймауты и лимит вывода.
+42. **Валидатор есть, исполнения нет** — `PluginLoader` проверяет установленный
+   APK (allowlist SHA-256, manifest asset, `plugin.id` == package, версии,
+   `min_agent_version`, debuggable), но нет discovery, bound service, вызова
+   инструментов, таймаутов и лимита вывода; это следующий шаг M14.
 43. **Allowlist возможностей не реализован** — кодек принимает любой
    capability по regex; неизвестный id должен отвергаться загрузчиком
    (fail-closed), иначе манифест может «объявить» несуществующую возможность.

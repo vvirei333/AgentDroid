@@ -7,7 +7,7 @@ Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a
 client / orchestrator. No backend, no accounts, no telemetry.
 
-**Status: M1–M13 shipped, v0.1.8 released; M13.5 API v1 frozen.** Verified on-device (Redmi 10C,
+**Status: M1–M13 shipped, v0.1.8 released; M13.5 API v1 frozen, M14 loader in progress.** Verified on-device (Redmi 10C,
 Android 16 / SDK 36): streaming chat → agent loop with tool calling → permission
 manager with scoped persistent grants → Trust Screen → SAF + MediaStore file
 tools (including copy/move/tree and clipboard) → allowlisted Termux → device
@@ -221,10 +221,10 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 176 JVM) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 196 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
 device: `./gradlew connectedDebugAndroidTest` (Room round-trip, 1→2 migration,
-activity launch).
+activity launch, PackageManager signing metadata).
 
 CI (`.github/workflows/ci.yml`) runs `cargo fmt --check`, the Rust tests, then
 `testDebugUnitTest` + `assembleRelease` + `connectedDebugAndroidTest` on an
@@ -250,7 +250,7 @@ signature changes. Full history: [CHANGELOG.md](CHANGELOG.md).
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
 - [x] M13: stabilization — license, compatibility matrix, release signing, Room migrations, instrumented suite
 - [x] M13.5: tool/plugin API v1 frozen — versioned `ToolSpec`, manifest v1 + codec, APK-signature trust model
-- [ ] M14: Plugin SDK — loader, trust allowlist, samples, sandbox rules
+- [ ] M14: Plugin SDK — loader validation done; binding service, trust UI, samples, sandbox rules
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)
 

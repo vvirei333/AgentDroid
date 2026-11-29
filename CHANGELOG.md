@@ -13,14 +13,15 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 - `docs/COMPATIBILITY.md`: verified matrix, manual smoke checklist and known
   platform risks.
 - API 28 compatibility tests (31) running the storage and permission suites
-  under Robolectric Android 9. Full JVM suite is now 176 tests.
+  under Robolectric Android 9. Full JVM suite is now 196 tests.
 - GitHub Actions CI (`.github/workflows/ci.yml`): Rust formatting and workspace
   tests, then Android unit tests, a signed release APK and instrumented tests on
   an API 35 emulator (Ubuntu, JDK 17, NDK r28c); APK kept as a build artifact
   for 7 days.
 - Room migrations: schema export to `app/schemas/`, a real 1→2 migration that
   keeps sessions/messages and adds `audit_events`, no more destructive fallback,
-  and an instrumented migration test (4 device tests total).
+  and an instrumented migration test (5 device tests total, including real
+  PackageManager signing metadata).
 - Release signing: a 4096-bit RSA release keystore (stored outside the repo),
   `keystore.properties` consumed by Gradle, and GitHub secrets that make CI
   produce a release-signed APK. Builds without the file still fall back to the
@@ -30,6 +31,10 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
   host-side target extraction (URL host, package, path, screen label, fixed
   alarm/clipboard buckets). `docs/PLUGIN_API.md` defines the manifest, APK
   signature trust and v1 compatibility rules. 25 new JVM tests.
+- Plugin validation loader: reads the manifest asset from an installed APK
+  (256 KiB cap, strict UTF-8), enforces a SHA-256 signer allowlist, rejects
+  debuggable builds and package/id/version drift, and checks
+  `min_agent_version`. 20 new JVM tests; no plugin code runs yet.
 - Instrumented tests (`:app:connectedDebugAndroidTest`): real-SQLite Room
   round-trip and audit ordering, plus a `MainActivity` launch smoke test.
   Test tags (`screen_chat`, `screen_activity`, `screen_settings`, `nav_*`) and

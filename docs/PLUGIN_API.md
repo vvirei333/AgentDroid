@@ -1,9 +1,10 @@
 # Plugin API v1 (frozen draft)
 
-Status: **API surface frozen, loader not shipped.** The descriptor, manifest
-schema, codec and host-side target extraction are implemented and tested
-(`ToolSpec`, `PluginManifestCodec`, `PluginTargetExtractor`). A plugin package
-cannot be loaded yet; that is M14.
+Status: **API v1 frozen; validation loader shipped, execution not shipped.**
+The descriptor, manifest schema, codec, host-side target extraction and
+installed-APK validation loader are implemented and tested (`ToolSpec`,
+`PluginManifestCodec`, `PluginTargetExtractor`, `PluginLoader`). Binding a
+plugin service, tool execution and settings UI are still M14.
 
 This document is normative for anything that wants to call itself an AgentDroid
 plugin. Changes follow the rules in [Versioning](#versioning).
@@ -102,13 +103,41 @@ A plugin is an Android APK, not a bare ZIP of code:
 2. Android verifies the APK signature on install and on every update
    (APK Signature Scheme v2+). Modifying the manifest invalidates that
    signature, so the descriptor is covered without a second signature format.
-3. The host pins/allowlists the plugin signing certificate (SHA-256). Debug or
-   unknown signers are rejected.
-4. The plugin id must match the APK package name; the loader cross-checks both.
+3. The host pins/allowlists the plugin signing certificate (SHA-256) in a
+   `PluginTrustStore`. An empty store trusts nothing and every signer of a
+   multi-signed APK must match. Debuggable APKs are rejected.
+4. The plugin id must match the APK package name, the manifest version must
+   equal the package `versionName`, and `min_agent_version` must be satisfied;
+   the loader cross-checks all three before returning a descriptor.
 
 No Ed25519 envelope is added in v1: two roots of trust would only make rotation
 and revocation harder. Certificate pinning and the allowlist are the revocation
 mechanism.
+
+## Loader (implemented)
+
+`PluginLoader` is side-effect free: it resolves installed metadata, checks the
+signer allowlist, reads `assets/agentdroid-plugin.json`, parses/validates the
+manifest, and returns either `LoadedPlugin` or a `Rejected` reason. It does not
+bind services, register tools or prompt the user.
+
+```kotlin
+val loader = PluginLoader(
+    source = InstalledPluginPackageSource(context),
+    trustStore = PluginTrustStore.of(listOf(RELEASE_CERT_SHA256)),
+    currentAgentVersion = BuildConfig.VERSION_NAME,
+)
+when (val result = loader.load("com.example.weather")) {
+    is PluginLoadResult.Loaded -> showPlugin(result.plugin)
+    is PluginLoadResult.Rejected -> log(result.reason)
+}
+```
+
+There is no automatic discovery in v1: the caller supplies a package name. The
+manifest is read with a 256 KiB cap, strict UTF-8 and a zip-entry check, so a
+malformed APK cannot exhaust the parser. An unknown package, missing asset,
+signature mismatch, debuggable build, version drift or newer `min_agent_version`
+all fail closed.
 
 ## Permissions and targets
 
@@ -141,7 +170,7 @@ host at a different field (`PluginTargetExtractor`):
 | `clipboard` | — | `clipboard` |
 | `custom` | — | tool-level grant; reserved, not scoped by host |
 
-## Execution boundary (M14 contract)
+## Execution boundary (M14, not shipped)
 
 - The host sends `(callId, toolName, argumentsJson)` over a bound service to
   the plugin process; the plugin returns `(json, isError)` only.

@@ -60,9 +60,9 @@
 | M11 | Файлы-2: `fs_copy`, `fs_move` (Sensitive, без «Всегда»), `fs_tree`; буфер обмена `clipboard_write` / `clipboard_read` | ✅ E2E: hello.txt→hello2.txt=9 байт, move в moved.txt, tree, Hello42 записан и прочитан |
 | M9 | Действия на экране: `screen_tap` / `screen_type` / `screen_scroll`, второй тумблер, грант на подпись | ✅ E2E: тап по «Settings», ввод `hello`, скролл, «Всегда» → отзыв гранта |
 | M12 | Material 3 UI: TopAppBar, ListItem, ModalBottomSheet, segmented buttons, цветовые роли, тема System/Light/Dark + Material You | ✅ E2E: светлая/тёмная тема, все 3 вкладки, шторка сессий, диалоги; скриншоты 72–78 |
-| M13 | Стабилизация: Apache-2.0, аудит зависимостей, матрица совместимости, API28-тесты, CI | ✅ лицензия, COMPATIBILITY, 31 API28-тест, Room singleton, instrumented 4/4, CI с эмулятором, release-подпись, Room-миграции 1→2 + schema export |
+| M13 | Стабилизация: Apache-2.0, аудит зависимостей, матрица совместимости, API28-тесты, CI | ✅ лицензия, COMPATIBILITY, 31 API28-тест, Room singleton, instrumented 5/5, CI с эмулятором, release-подпись, Room-миграции 1→2 + schema export |
 | M13.5 | Заморозка tool/plugin API: `ToolSpec` v1, манифест v1 + кодек, host-side извлечение target, APK-подпись как корень доверия | ✅ API v1 и манифест покрыты тестами; загрузчик плагинов — в M14 |
-| M14 | Plugin SDK: загрузчик, allowlist сертификатов, sandbox, примеры | ❌ НЕ НАЧАТ |
+| M14 | Plugin SDK: загрузчик, allowlist сертификатов, sandbox, примеры | 🟡 В РАБОТЕ: валидатор APK + trust store + чтение манифеста (20 JVM-тестов, PackageManager на девайсе); дальше — bound service, discovery, UI |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
 
@@ -179,9 +179,10 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 ./gradlew assembleDebug -Pagentdroid.fs=false   # проверка модульности
 ```
 
-Тесты: Kotlin 176/176 JVM (app 127 из них 31 на API 28, core:model 7,
-fs 13, termux 16, accessibility 13), Rust 23/23, instrumented 4/4 на Redmi 10C
-(`connectedDebugAndroidTest`: Room round-trip, миграция 1→2, запуск MainActivity).
+Тесты: Kotlin 196/196 JVM (app 146 из них 31 на API 28, core:model 8,
+fs 13, termux 16, accessibility 13), Rust 23/23, instrumented 5/5 на Redmi 10C
+(`connectedDebugAndroidTest`: Room round-trip, миграция 1→2, запуск MainActivity,
+чтение signer/APK через PackageManager).
 Версия в разработке — 0.1.9 (versionCode 10).
 
 ## 6a. Как собрать релиз 0.1.x (проверенный порядок)

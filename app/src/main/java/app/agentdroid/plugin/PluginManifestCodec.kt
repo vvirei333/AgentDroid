@@ -22,11 +22,13 @@ class ManifestFormatException(message: String) : IllegalArgumentException(messag
 object PluginManifestCodec {
 
     private const val MAX_SCHEMA_DEPTH = 16
+    private const val MAX_JSON_DEPTH = 64
 
     fun parse(raw: String): PluginManifest {
         if (raw.length > ToolApi.MAX_MANIFEST_LENGTH) {
             throw ManifestFormatException("manifest is larger than ${ToolApi.MAX_MANIFEST_LENGTH} chars")
         }
+        checkNesting(raw)
         val root = try {
             JSONObject(raw)
         } catch (e: Exception) {
@@ -149,6 +151,32 @@ object PluginManifestCodec {
         return manifest
     }
 
+    private fun checkNesting(raw: String) {
+        var depth = 0
+        var inString = false
+        var escaped = false
+        for (ch in raw) {
+            if (inString) {
+                when {
+                    escaped -> escaped = false
+                    ch == '\\' -> escaped = true
+                    ch == '"' -> inString = false
+                }
+                continue
+            }
+            when (ch) {
+                '"' -> inString = true
+                '{', '[' -> {
+                    depth++
+                    if (depth > MAX_JSON_DEPTH) {
+                        throw ManifestFormatException("manifest is nested too deeply")
+                    }
+                }
+                '}', ']' -> depth--
+            }
+        }
+    }
+
     private fun schemaDepth(value: Any?): Int = when (value) {
         is JSONObject -> 1 + (value.keys().asSequence().maxOfOrNull { schemaDepth(value.opt(it)) } ?: 0)
         is JSONArray -> 1 + ((0 until value.length()).maxOfOrNull { schemaDepth(value.opt(it)) } ?: 0)
@@ -157,9 +185,13 @@ object PluginManifestCodec {
 
     private fun JSONObject.requiredInt(key: String): Int {
         if (!has(key) || isNull(key)) throw ManifestFormatException("missing '$key'")
-        val value = opt(key)
-        return (value as? Number)?.toInt()
+        val number = opt(key) as? Number
             ?: throw ManifestFormatException("'$key' must be an integer")
+        val asLong = number.toLong()
+        if (asLong < Int.MIN_VALUE || asLong > Int.MAX_VALUE || number.toDouble() != asLong.toDouble()) {
+            throw ManifestFormatException("'$key' must be an integer")
+        }
+        return asLong.toInt()
     }
 
     private fun JSONObject.requiredString(key: String): String {

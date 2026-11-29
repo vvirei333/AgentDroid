@@ -74,6 +74,23 @@ class PluginManifestCodecTest {
     }
 
     @Test
+    fun rejectsExtremelyNestedJsonBeforeParsing() {
+        val deep = "{\"api_version\":1,\"x\":" + "[".repeat(100) + "]".repeat(100) + "}"
+        val error = assertThrows(ManifestFormatException::class.java) {
+            PluginManifestCodec.parse(deep)
+        }
+        assertTrue(error.message!!.contains("nested too deeply"))
+    }
+
+    @Test
+    fun rejectsFractionalApiVersion() {
+        val error = assertThrows(ManifestFormatException::class.java) {
+            PluginManifestCodec.parse(valid.replace("\"api_version\": 1", "\"api_version\": 1.5"))
+        }
+        assertTrue(error.message!!.contains("must be an integer"))
+    }
+
+    @Test
     fun rejectsDuplicateToolNames() {
         val error = assertThrows(ManifestFormatException::class.java) {
             PluginManifestCodec.parse(valid.replace("\"tools\": [", "\"tools\": [" + toolJson() + ","))

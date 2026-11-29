@@ -1,6 +1,7 @@
 package app.agentdroid.core.model
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,6 +41,17 @@ class ToolSpecTest {
         assertTrue(ToolApi.isValidVersion("1.0.0"))
         assertTrue(!ToolApi.isValidVersion("1.0"))
         assertTrue(!ToolApi.isValidVersion("v1.0.0"))
+    }
+
+    @Test
+    fun compareVersionsIsNumeric() {
+        assertEquals(0, ToolApi.compareVersions("1.2.3", "1.2.3"))
+        assertEquals(-1, ToolApi.compareVersions("0.1.9", "0.2.0"))
+        assertEquals(1, ToolApi.compareVersions("1.10.0", "1.9.9"))
+        assertEquals(-1, ToolApi.compareVersions("0.1.9", "10.0.0"))
+        assertThrows(IllegalArgumentException::class.java) {
+            ToolApi.compareVersions("1.0", "1.0.0")
+        }
     }
 
     @Test

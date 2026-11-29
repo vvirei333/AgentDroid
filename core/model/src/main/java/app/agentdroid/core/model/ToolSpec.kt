@@ -43,6 +43,29 @@ object ToolApi {
     fun isValidCapability(id: String): Boolean = CAPABILITY.matches(id)
 
     fun isCompatible(apiVersion: Int): Boolean = apiVersion == VERSION
+
+    /**
+     * Compares two valid semver triples numerically; returns <0, 0 or >0.
+     * Numeric segments are compared by length first, so huge values cannot
+     * overflow an Int parser.
+     */
+    fun compareVersions(a: String, b: String): Int {
+        require(isValidVersion(a)) { "invalid version '$a'" }
+        require(isValidVersion(b)) { "invalid version '$b'" }
+        val left = a.split('.')
+        val right = b.split('.')
+        for (i in 0..2) {
+            val cmp = compareNumeric(left[i], right[i])
+            if (cmp != 0) return cmp
+        }
+        return 0
+    }
+
+    private fun compareNumeric(a: String, b: String): Int {
+        val x = a.trimStart('0').ifEmpty { "0" }
+        val y = b.trimStart('0').ifEmpty { "0" }
+        return if (x.length != y.length) x.length.compareTo(y.length) else x.compareTo(y)
+    }
 }
 
 /** What a tool needs from the platform before it may run. */
