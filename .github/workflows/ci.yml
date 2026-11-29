@@ -35,9 +35,10 @@ jobs:
         run: cargo test --workspace --locked
 
   android:
-    name: Android build + unit tests
+    name: Android build + unit + device tests
     runs-on: ubuntu-latest
     needs: rust
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
 
@@ -90,6 +91,24 @@ jobs:
           chmod +x gradlew
           ./gradlew --no-daemon testDebugUnitTest assembleRelease
 
+      # GitHub's Ubuntu runners expose /dev/kvm; the emulator needs it to be
+      # usable by the runner user before android-emulator-runner starts.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Instrumented tests (API 35 emulator)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./gradlew --no-daemon connectedDebugAndroidTest
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
@@ -106,5 +125,7 @@ jobs:
           path: |
             app/build/reports/tests
             app/build/test-results
+            app/build/reports/androidTests
+            app/build/outputs/androidTest-results
           if-no-files-found: ignore
           retention-days: 7
