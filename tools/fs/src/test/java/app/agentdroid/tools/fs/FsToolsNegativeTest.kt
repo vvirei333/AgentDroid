@@ -107,6 +107,44 @@ class FsToolsNegativeTest {
     }
 
     @Test
+    fun `fs_copy_fs_move_and_fs_tree without a tree return errors`() = runTest {
+        val tools = provider()
+        val copy = tools.first { it.name == "fs_copy" }
+        val copied = copy.execute("""{"path": "a.txt", "to": "backup/a.txt"}""")
+        assertTrue(copied.isError)
+        assertTrue(copied.json.contains("not granted"))
+        val move = tools.first { it.name == "fs_move" }
+        val moved = move.execute("""{"path": "a.txt", "to": "backup/a.txt"}""")
+        assertTrue(moved.isError)
+        assertTrue(moved.json.contains("not granted"))
+        val tree = tools.first { it.name == "fs_tree" }
+        val listed = tree.execute("""{"depth": 3}""")
+        assertTrue(listed.isError)
+        assertTrue(listed.json.contains("not granted"))
+    }
+
+    @Test
+    fun `copy and move validate both paths`() = runTest {
+        val tools = provider()
+        listOf("fs_copy", "fs_move").forEach { name ->
+            val tool = tools.first { it.name == name }
+            val traversal = tool.execute("""{"path": "../a.txt", "to": "b.txt"}""")
+            assertTrue("$name must reject .. in path", traversal.isError)
+            val absolute = tool.execute("""{"path": "a.txt", "to": "/sdcard/b.txt"}""")
+            assertTrue("$name must reject an absolute destination", absolute.isError)
+            val missing = tool.execute("""{"path": "a.txt"}""")
+            assertTrue("$name must require to", missing.isError)
+        }
+    }
+
+    @Test
+    fun `fs_tree rejects a traversing start path`() = runTest {
+        val tool = provider().first { it.name == "fs_tree" }
+        val result = tool.execute("""{"path": "../"}""")
+        assertTrue(result.isError)
+    }
+
+    @Test
     fun `fs_read with missing arguments fails cleanly`() = runTest {
         val tool = provider().first { it.name == "fs_read" }
         val result = tool.execute("{}")

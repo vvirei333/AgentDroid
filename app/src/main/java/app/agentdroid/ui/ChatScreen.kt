@@ -154,6 +154,21 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                                 conf.detail.substringBefore(" → "),
                                 conf.detail.substringAfter(" → "),
                             )
+                        conf.detail != null && conf.toolName == "fs_copy" &&
+                            conf.detail.contains(" → ") ->
+                            s.permissionCopyFile(
+                                conf.detail.substringBefore(" → "),
+                                conf.detail.substringAfter(" → "),
+                            )
+                        conf.detail != null && conf.toolName == "fs_move" &&
+                            conf.detail.contains(" → ") ->
+                            s.permissionMoveFile(
+                                conf.detail.substringBefore(" → "),
+                                conf.detail.substringAfter(" → "),
+                            )
+                        conf.detail != null && conf.toolName == "clipboard_write" ->
+                            s.permissionClipboardWrite(conf.detail)
+                        conf.toolName == "clipboard_read" -> s.permissionClipboardRead()
                         else ->
                             s.permissionRunBody(toolLabel, s.confirmationReason(conf.reason))
                     }

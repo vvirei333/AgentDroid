@@ -60,7 +60,20 @@ object ToolTargets {
                 if (from == null) null else if (to == null) from else "$from → $to"
             }
             "fs_mkdir" -> labelTarget(obj.optString("path").ifBlank { obj.optString("name") })
+            "fs_copy", "fs_move" -> pairDetail(obj)
+            "clipboard_write" -> labelTarget(obj.optString("text"))?.take(80)
             else -> null
+        }
+    }
+
+    /** "from → to" for copy/move prompts. */
+    private fun pairDetail(obj: JSONObject): String? {
+        val from = labelTarget(obj.optString("path").ifBlank { obj.optString("name") })
+        val to = labelTarget(obj.optString("to"))
+        return when {
+            from == null -> null
+            to == null -> from
+            else -> "$from → $to"
         }
     }
 

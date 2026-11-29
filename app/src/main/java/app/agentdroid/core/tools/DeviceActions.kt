@@ -1,6 +1,8 @@
 package app.agentdroid.core.tools
 
 import android.content.ActivityNotFoundException
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -241,6 +243,76 @@ class ListAppsTool(private val context: Context) : Tool {
         } catch (e: Exception) {
             AppLog.e("ListAppsTool", "failed to list apps", e)
             ToolResult("""{"error":"failed to list apps"}""", isError = true)
+        }
+    }
+}
+
+/** Puts text on the system clipboard (user confirms every write). */
+class ClipboardWriteTool(private val context: Context) : Tool {
+
+    override val name = "clipboard_write"
+
+    override val description =
+        "Copy short text to the system clipboard so the user can paste it into " +
+            "another app. Ask before copying anything private; the user sees the " +
+            "text in the confirmation prompt. At most 4000 characters."
+
+    override val parametersJson ="""{"type":"object","properties":{"text":{"type":"string","description":"Text to copy, at most 4000 characters"}},"required":["text"]}"""
+
+    override val riskLevel = RiskLevel.Mutating
+
+    override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.Main) {
+        val text = runCatching { JSONObject(argumentsJson).optString("text") }.getOrDefault("")
+        when {
+            text.isEmpty() -> ToolResult("""{"error":"text is empty"}""", isError = true)
+            text.length > 4000 -> ToolResult("""{"error":"text is longer than 4000 characters"}""", isError = true)
+            else -> try {
+                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                cm.setPrimaryClip(ClipData.newPlainText("AgentDroid", text))
+                AppLog.i("ClipboardWriteTool", "copied ${text.length} chars")
+                ToolResult("""{"copied":true,"chars":${text.length}}""", isError = false)
+            } catch (e: Exception) {
+                AppLog.e("ClipboardWriteTool", "failed to copy", e)
+                ToolResult("""{"error":${JSONObject.quote(e.message ?: "clipboard write failed")}}""", isError = true)
+            }
+        }
+    }
+}
+
+/** Reads the clipboard. Sensitive: it may hold passwords or messages. */
+class ClipboardReadTool(private val context: Context) : Tool {
+
+    override val name = "clipboard_read"
+
+    override val description =
+        "Read the current system clipboard text. Use only when the user asks what " +
+            "they copied. Android only allows this while AgentDroid is in the " +
+            "foreground; otherwise the tool returns an error. At most 4000 characters."
+
+    override val parametersJson ="""{"type":"object","properties":{}}"""
+
+    override val riskLevel = RiskLevel.Sensitive
+
+    override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.Main) {
+        try {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+            if (!cm.hasPrimaryClip()) return@withContext ToolResult("""{"text":"","empty":true}""", isError = false)
+            val clip = cm.primaryClip ?: return@withContext ToolResult("""{"text":"","empty":true}""", isError = false)
+            val raw = clip.getItemAt(0)?.coerceToText(context)?.toString().orEmpty()
+            val text = if (raw.length > 4000) raw.take(4000) else raw
+            AppLog.i("ClipboardReadTool", "read ${text.length} chars")
+            ToolResult(
+                """{"text":${JSONObject.quote(text)},"truncated":${raw.length > 4000}}""",
+                isError = false,
+            )
+        } catch (e: SecurityException) {
+            ToolResult(
+                """{"error":"the clipboard is only readable while AgentDroid is in the foreground"}""",
+                isError = true,
+            )
+        } catch (e: Exception) {
+            AppLog.e("ClipboardReadTool", "failed to read", e)
+            ToolResult("""{"error":${JSONObject.quote(e.message ?: "clipboard read failed")}}""", isError = true)
         }
     }
 }

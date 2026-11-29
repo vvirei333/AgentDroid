@@ -19,6 +19,8 @@ object PlatformCapabilities {
         "open_url",
         "open_app",
         "set_alarm",
+        "clipboard_read",
+        "clipboard_write",
     )
 
     /** The capability switch a tool depends on, or null when it needs none. */

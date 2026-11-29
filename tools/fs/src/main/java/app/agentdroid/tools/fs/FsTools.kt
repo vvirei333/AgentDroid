@@ -194,6 +194,87 @@ class FsMkdirTool : FsTool() {
     }
 }
 
+/** Copies one file to another relative path. */
+class FsCopyTool : FsTool() {
+    override val name = "fs_copy"
+    override val description =
+        "Copies one file inside a user-granted folder (SAF). Give the source " +
+            "relative path and the destination relative path; the destination must " +
+            "not exist yet. Parent folders must already exist."
+    override val parametersJson =
+        """{"type":"object","properties":{"path":{"type":"string","description":"source relative path, e.g. probe/notes.txt"},"to":{"type":"string","description":"destination relative path, e.g. backup/notes.txt"},"directory":{"type":"string","description":"which granted folder to use; optional"}},"required":["path","to"]}"""
+    override val riskLevel = RiskLevel.Mutating
+
+    override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
+        val args = runCatching { JSONObject(argumentsJson) }.getOrNull()
+            ?: return@withContext ToolResult("""{"error": "invalid JSON arguments"}""", isError = true)
+        val path = pathArg(argumentsJson)
+        val to = args.optString("to").trim()
+        validatePath(path)?.let { return@withContext it }
+        validatePath(to)?.let { return@withContext it }
+        val resolved = resolveTreeFor(argumentsJson)
+            ?: return@withContext ToolResult(
+                """{"error": "requested directory is not granted (or arguments invalid)"}""",
+                isError = true,
+            )
+        access.copy(resolved.first, path, to)
+    }
+}
+
+/** Moves one file to another relative path (copy + delete the source). */
+class FsMoveTool : FsTool() {
+    override val name = "fs_move"
+    override val description =
+        "Moves one file to another relative path inside a user-granted folder " +
+            "(SAF): copies it, then deletes the source. The user confirms each move. " +
+            "The destination must not exist and its parent folder must already exist."
+    override val parametersJson =
+        """{"type":"object","properties":{"path":{"type":"string","description":"source relative path"},"to":{"type":"string","description":"destination relative path"},"directory":{"type":"string","description":"which granted folder to use; optional"}},"required":["path","to"]}"""
+    override val riskLevel = RiskLevel.Sensitive
+
+    override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
+        val args = runCatching { JSONObject(argumentsJson) }.getOrNull()
+            ?: return@withContext ToolResult("""{"error": "invalid JSON arguments"}""", isError = true)
+        val path = pathArg(argumentsJson)
+        val to = args.optString("to").trim()
+        validatePath(path)?.let { return@withContext it }
+        validatePath(to)?.let { return@withContext it }
+        val resolved = resolveTreeFor(argumentsJson)
+            ?: return@withContext ToolResult(
+                """{"error": "requested directory is not granted (or arguments invalid)"}""",
+                isError = true,
+            )
+        access.move(resolved.first, path, to)
+    }
+}
+
+/** Lists a folder tree (bounded depth and entry count). */
+class FsTreeTool : FsTool() {
+    override val name = "fs_tree"
+    override val description =
+        "Shows the folder tree of a user-granted folder (SAF) as flat relative " +
+            "paths with sizes. Optional 'path' starts inside a subfolder, optional " +
+            "'depth' goes 1..4 levels deep (default 2). At most 300 entries; " +
+            "'truncated' says whether more exist."
+    override val parametersJson =
+        """{"type":"object","properties":{"path":{"type":"string","description":"optional subfolder to start from"},"depth":{"type":"integer","description":"levels to descend, 1..4, default 2"},"directory":{"type":"string","description":"which granted folder to use; optional"}}}"""
+    override val riskLevel = RiskLevel.ReadOnly
+
+    override suspend fun execute(argumentsJson: String): ToolResult = withContext(Dispatchers.IO) {
+        val args = runCatching { JSONObject(argumentsJson) }.getOrNull()
+            ?: return@withContext ToolResult("""{"error": "invalid JSON arguments"}""", isError = true)
+        val path = args.optString("path").trim()
+        if (path.isNotEmpty()) validatePath(path)?.let { return@withContext it }
+        val depth = args.optInt("depth", 2).coerceIn(1, 4)
+        val resolved = resolveTreeFor(argumentsJson)
+            ?: return@withContext ToolResult(
+                """{"error": "requested directory is not granted (or arguments invalid)"}""",
+                isError = true,
+            )
+        access.tree(resolved.first, path, depth)
+    }
+}
+
 /** A single file/folder name: no separators, no "..", bounded length. */
 private fun validateName(name: String): ToolResult? {
     if (name.isEmpty()) return ToolResult("""{"error": "missing required argument 'to'"}""", isError = true)
@@ -243,6 +324,7 @@ object FsToolsProvider {
         val tools = listOf(
             FsListTool(), FsReadTool(), FsCreateTool(),
             FsDeleteTool(), FsRenameTool(), FsMkdirTool(),
+            FsCopyTool(), FsMoveTool(), FsTreeTool(),
             DownloadsCreateTool(context),
         )
         tools.forEach {

@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-29 (релиз v0.1.6). Прочитай это, потом docs/ARCHITECTURE.md, docs/M10_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-29 (релиз v0.1.7). Прочитай это, потом docs/ARCHITECTURE.md, docs/M11_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -11,9 +11,9 @@
 
 - Локальный репо: `F:\My Projects\AgentDroid` (Windows, Git Bash)
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
-- Релиз: **v0.1.6** опубликован 2026-11-29, APK — `dist/AgentDroid-0.1.6.apk`,
-  релиз-ноты — `docs/RELEASE_0.1.6.md`, история — `CHANGELOG.md`. Теги:
-  `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`.
+- Релиз: **v0.1.7** опубликован 2026-11-29, APK — `dist/AgentDroid-0.1.7.apk`,
+  релиз-ноты — `docs/RELEASE_0.1.7.md`, история — `CHANGELOG.md`. Теги:
+  `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`, `v0.1.7`.
 - main: последний коммит — полировка Trust-экрана (см. `git log --oneline`).
 - Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)
   и **v0.1.5** (действия на экране: `screen_tap`, `screen_type`,
@@ -21,10 +21,10 @@
   target-гранты `screen_tap → "Settings"` отзываются по одному). 0.1.5
   собрана и проверена на устройстве 2026-11-29, APK —
   `dist/AgentDroid-0.1.5.apk`, ноты — `docs/RELEASE_0.1.5.md`.
-- **0.1.6** (versionCode 7) опубликована 2026-11-29 — файловые операции
-  (`fs_delete`, `fs_rename`, `fs_mkdir`) и относительные подпути
-  (`probe/notes.txt`); APK — `dist/AgentDroid-0.1.6.apk`, ноты —
-  `docs/RELEASE_0.1.6.md`.
+- **0.1.7** (versionCode 8) опубликована 2026-11-29 — `fs_copy`, `fs_move`,
+  `fs_tree` (копирование через ContentResolver: `copyDocument` не поддержан
+  провайдером), `clipboard_read` / `clipboard_write`; APK —
+  `dist/AgentDroid-0.1.7.apk`, ноты — `docs/RELEASE_0.1.7.md`.
 - Пользователь: русскоязычный, общается неформально ("бро"), хочет честные
   отчёты (что сделано/что нет), фикс архитектурных блокеров ДО воркараундов,
   отчёт по каждому milestone (implementation/tests/E2E evidence/limitations/debt)
@@ -48,6 +48,7 @@
 | M7 | DeX/desktop UX (multi-panel, shortcuts) | ❌ НЕ НАЧАТ |
 | M8 | Accessibility: `read_screen` (optional module, read-only, пароли маскируются) | ✅ E2E: прочитан экран системных настроек, релизный APK |
 | M10 | Файлы: `fs_delete` / `fs_rename` / `fs_mkdir` + относительные подпути, удаление — Sensitive по пути | ✅ E2E: папка `probe`, `notes.txt` («hi»), переименование, удаление |
+| M11 | Файлы-2: `fs_copy`, `fs_move` (Sensitive, без «Всегда»), `fs_tree`; буфер обмена `clipboard_write` / `clipboard_read` | ✅ E2E: hello.txt→hello2.txt=9 байт, move в moved.txt, tree, Hello42 записан и прочитан |
 | M9 | Действия на экране: `screen_tap` / `screen_type` / `screen_scroll`, второй тумблер, грант на подпись | ✅ E2E: тап по «Settings», ввод `hello`, скролл, «Всегда» → отзыв гранта |
 | M9 | Plugin SDK | ❌ НЕ НАЧАТ |
 
@@ -165,7 +166,7 @@ rm -rf ../app/src/main/java/uniffi && cp -r bindings/uniffi ../app/src/main/java
 ./gradlew assembleDebug -Pagentdroid.fs=false   # проверка модульности
 ```
 
-Тесты: Kotlin 117/117 (app 78, fs 10, termux 16, accessibility 13), Rust 23/23.
+Тесты: Kotlin 120/120 (app 78, fs 13, termux 16, accessibility 13), Rust 23/23.
 
 ## 6a. Как собрать релиз 0.1.x (проверенный порядок)
 

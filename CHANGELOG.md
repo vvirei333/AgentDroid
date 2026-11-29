@@ -4,6 +4,28 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
+## [0.1.7] — 2026-11-29
+
+### Added
+
+- `fs_copy`: copy one file to another relative path inside the granted tree.
+- `fs_move`: copy + delete the source (Sensitive, no "Always"; the copy stays
+  and is reported if deleting the original fails).
+- `fs_tree`: bounded folder listing (depth 1..4, 300 entries, `truncated` flag)
+  with paths relative to the granted root.
+- `clipboard_write` (Mutating, shows the text in the dialog) and
+  `clipboard_read` (Sensitive, foreground only, warns about passwords).
+
+### Fixed
+
+- Copying used `DocumentsContract.copyDocument`, which the Download provider
+  rejects ("copying is not supported"). It now streams through the
+  ContentResolver with a 32 MB cap and cleans up a partial destination.
+
+### Tests
+
+- Kotlin 120/120 (app 78, fs 13, termux 16, accessibility 13), Rust 23/23.
+
 ## [0.1.6] — 2026-11-29
 
 ### Added

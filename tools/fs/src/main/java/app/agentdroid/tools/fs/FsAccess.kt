@@ -245,6 +245,186 @@ class FsAccess(private val context: Context) {
         return null
     }
 
+    /** Copies one file to another relative path inside the granted tree. */
+    suspend fun copy(treeUri: Uri, fromPath: String, toPath: String): ToolResult = runCatching {
+        val source = resolvePath(treeUri, fromPath)
+            ?: return ToolResult(
+                """{"error": "file ${jsonStr(fromPath)} not found in the granted folder"}""",
+                isError = true,
+            )
+        if (splitSegments(toPath) == null) {
+            return ToolResult("""{"error": "destination must be a relative path inside the granted folder"}""", isError = true)
+        }
+        if (resolvePath(treeUri, toPath) != null) {
+            return ToolResult("""{"error": "a document named ${jsonStr(toPath)} already exists"}""", isError = true)
+        }
+        val parent = DocumentsContract.buildDocumentUriUsingTree(
+            treeUri,
+            resolveDirDocId(treeUri, parentPath(toPath))
+                ?: return ToolResult(
+                    """{"error": "folder ${jsonStr(parentPath(toPath))} not found; paths are relative to the granted folder"}""",
+                    isError = true,
+                ),
+        )
+        val created = copyInto(source, parent, toPath)
+        ToolResult(
+            """{"copied": ${jsonStr(fromPath)}, "to": ${jsonStr(queryName(created))}, "size": ${querySize(created)}}""",
+            isError = false,
+        )
+    }.getOrElse {
+        ToolResult("""{"error": ${jsonStr(it.message ?: "copy failed")}}""", isError = true)
+    }
+
+    /**
+     * Moves one file: copy to the destination, then delete the source. If the
+     * delete fails the copy is reported so the caller can see the duplicate.
+     */
+    suspend fun move(treeUri: Uri, fromPath: String, toPath: String): ToolResult = runCatching {
+        val source = resolvePath(treeUri, fromPath)
+            ?: return ToolResult(
+                """{"error": "file ${jsonStr(fromPath)} not found in the granted folder"}""",
+                isError = true,
+            )
+        if (splitSegments(toPath) == null) {
+            return ToolResult("""{"error": "destination must be a relative path inside the granted folder"}""", isError = true)
+        }
+        if (resolvePath(treeUri, toPath) != null) {
+            return ToolResult("""{"error": "a document named ${jsonStr(toPath)} already exists"}""", isError = true)
+        }
+        val parent = DocumentsContract.buildDocumentUriUsingTree(
+            treeUri,
+            resolveDirDocId(treeUri, parentPath(toPath))
+                ?: return ToolResult(
+                    """{"error": "folder ${jsonStr(parentPath(toPath))} not found; paths are relative to the granted folder"}""",
+                    isError = true,
+                ),
+        )
+        val created = copyInto(source, parent, toPath)
+        val deleted = DocumentsContract.deleteDocument(context.contentResolver, source)
+        if (!deleted) {
+            return ToolResult(
+                """{"error": "copied ${jsonStr(fromPath)} to ${jsonStr(queryName(created))} but could not delete the original — remove it manually"}""",
+                isError = true,
+            )
+        }
+        ToolResult(
+            """{"moved": ${jsonStr(fromPath)}, "to": ${jsonStr(queryName(created))}}""",
+            isError = false,
+        )
+    }.getOrElse {
+        ToolResult("""{"error": ${jsonStr(it.message ?: "move failed")}}""", isError = true)
+    }
+
+    /**
+     * Copies bytes through the ContentResolver instead of copyDocument():
+     * the platform file providers reject that call, streaming always works.
+     * The destination is created first and removed again if anything fails.
+     */
+    private fun copyInto(source: Uri, parent: Uri, toPath: String): Uri {
+        val resolver = context.contentResolver
+        val mime = queryMime(source)
+        if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+            throw IllegalArgumentException("copying folders is not supported; copy the files one by one")
+        }
+        val created = DocumentsContract.createDocument(
+            resolver,
+            parent,
+            mime.ifEmpty { "application/octet-stream" },
+            leafName(toPath),
+        ) ?: throw IllegalStateException("the provider refused to create the destination")
+        try {
+            val input = resolver.openInputStream(source)
+                ?: throw IllegalStateException("cannot read the source file")
+            input.use { ins ->
+                val output = resolver.openOutputStream(created)
+                    ?: throw IllegalStateException("cannot write the destination file")
+                output.use { out ->
+                    val buffer = ByteArray(64 * 1024)
+                    var total = 0L
+                    while (true) {
+                        val read = ins.read(buffer)
+                        if (read < 0) break
+                        total += read
+                        if (total > MAX_COPY_BYTES) {
+                            throw IllegalArgumentException("file is larger than 32 MB; copy it manually")
+                        }
+                        out.write(buffer, 0, read)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            runCatching { DocumentsContract.deleteDocument(resolver, created) }
+            throw e
+        }
+        return created
+    }
+
+    private fun queryMime(uri: Uri): String = runCatching {
+        context.contentResolver.query(
+            uri,
+            arrayOf(DocumentsContract.Document.COLUMN_MIME_TYPE),
+            null, null, null,
+        )?.use { c -> if (c.moveToFirst()) c.getString(0) else "" } ?: ""
+    }.getOrDefault("")
+
+    /**
+     * Lists a folder tree up to [depth] levels deep, capped at [maxEntries].
+     * Each entry carries its path relative to the granted root.
+     */
+    suspend fun tree(
+        treeUri: Uri,
+        relativePath: String = "",
+        depth: Int = 2,
+        maxEntries: Int = MAX_TREE_ENTRIES,
+    ): ToolResult = runCatching {
+        val rootId = resolveDirDocId(treeUri, relativePath)
+            ?: return ToolResult(
+                """{"error": "directory ${jsonStr(relativePath)} not found; paths are relative to the granted folder"}""",
+                isError = true,
+            )
+        val out = StringBuilder("""{"root": ${jsonStr(relativePath.ifEmpty { "/" })}, "entries": [""")
+        var count = 0
+        var truncated = false
+        data class Dir(val id: String, val path: String, val depth: Int)
+        val queue = ArrayDeque(listOf(Dir(rootId, relativePath, 0)))
+        while (queue.isNotEmpty() && !truncated) {
+            val dir = queue.removeFirst()
+            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, dir.id)
+            context.contentResolver.query(
+                childrenUri,
+                arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE,
+                    DocumentsContract.Document.COLUMN_SIZE,
+                ),
+                null, null, null,
+            )?.use { cursor ->
+                while (cursor.moveToNext()) {
+                    if (count >= maxEntries) {
+                        truncated = true
+                        break
+                    }
+                    val id = cursor.getString(0)
+                    val name = cursor.getString(1) ?: "(unnamed)"
+                    val mime = cursor.getString(2) ?: ""
+                    val size = cursor.getLong(3)
+                    val path = if (dir.path.isEmpty()) name else "${dir.path}/$name"
+                    if (count > 0) out.append(",")
+                    out.append("""{"path": ${jsonStr(path)}, "mime": ${jsonStr(mime)}, "size": $size}""")
+                    count++
+                    if (mime == DocumentsContract.Document.MIME_TYPE_DIR && dir.depth + 1 < depth) {
+                        queue.add(Dir(id, path, dir.depth + 1))
+                    }
+                }
+            }
+        }
+        out.append("], \"truncated\": $truncated}")
+        ToolResult(out.toString(), isError = false)
+    }.getOrElse {
+        ToolResult("""{"error": ${jsonStr(it.message ?: "tree failed")}}""", isError = true)
+    }
+
     /**
      * Resolves a relative path such as "probe/notes.txt" inside the granted
      * tree, one display-name segment at a time. Never accepts "..", absolute
@@ -327,5 +507,7 @@ class FsAccess(private val context: Context) {
     companion object {
         const val MAX_READ_BYTES = 256 * 1024
         const val MAX_SEGMENTS = 8
+        const val MAX_TREE_ENTRIES = 300
+        const val MAX_COPY_BYTES = 32L * 1024 * 1024
     }
 }

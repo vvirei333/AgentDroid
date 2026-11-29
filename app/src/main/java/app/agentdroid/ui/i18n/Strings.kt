@@ -80,6 +80,10 @@ interface Strings {
     fun permissionScroll(direction: String): String
     fun permissionDeleteFile(name: String): String
     fun permissionRenameFile(from: String, to: String): String
+    fun permissionCopyFile(from: String, to: String): String
+    fun permissionMoveFile(from: String, to: String): String
+    fun permissionClipboardWrite(text: String): String
+    fun permissionClipboardRead(): String
     val grant: String
     val deny: String
     val allow: String
@@ -248,6 +252,16 @@ object En : Strings {
             "without asking again. There is no undo."
     override fun permissionRenameFile(from: String, to: String) =
         "The agent wants to rename \"$from\" to \"$to\" in a folder you granted."
+    override fun permissionCopyFile(from: String, to: String) =
+        "The agent wants to copy \"$from\" to \"$to\" in a folder you granted."
+    override fun permissionMoveFile(from: String, to: String) =
+        "The agent wants to move \"$from\" to \"$to\". The original is deleted " +
+            "after the copy succeeds."
+    override fun permissionClipboardWrite(text: String) =
+        "The agent wants to put this on your clipboard:\n\n\"$text\""
+    override fun permissionClipboardRead() =
+        "The agent wants to read your current clipboard. It may contain a " +
+            "password or a private message."
     override val grant = "Grant"
     override val deny = "Deny"
     override val allow = "Allow"
@@ -337,6 +351,11 @@ object En : Strings {
         "fs_delete" to "Delete file",
         "fs_rename" to "Rename file",
         "fs_mkdir" to "Create folder",
+    "fs_copy" to "Copy file",
+    "fs_move" to "Move file",
+    "fs_tree" to "Folder tree",
+    "clipboard_read" to "Read clipboard",
+    "clipboard_write" to "Copy to clipboard",
         "downloads_create" to "Save to Downloads",
         "termux_status" to "Termux status",
         "termux_run" to "Run in Termux",
@@ -461,6 +480,16 @@ object Ru : Strings {
             "вопросов. Отменить удаление нельзя."
     override fun permissionRenameFile(from: String, to: String) =
         "Агент хочет переименовать «$from» в «$to» в папке, которую вы разрешили."
+    override fun permissionCopyFile(from: String, to: String) =
+        "Агент хочет скопировать «$from» в «$to» в папке, которую вы разрешили."
+    override fun permissionMoveFile(from: String, to: String) =
+        "Агент хочет переместить «$from» в «$to». Оригинал будет удалён после " +
+            "успешного копирования."
+    override fun permissionClipboardWrite(text: String) =
+        "Агент хочет скопировать в буфер обмена:\n\n«$text»"
+    override fun permissionClipboardRead() =
+        "Агент хочет прочитать текущий буфер обмена. Там может быть пароль " +
+            "или личное сообщение."
     override val grant = "Разрешить"
     override val deny = "Запретить"
     override val allow = "Разрешить"
@@ -552,6 +581,11 @@ object Ru : Strings {
         "fs_delete" to "Удаление файла",
         "fs_rename" to "Переименование",
         "fs_mkdir" to "Создание папки",
+    "fs_copy" to "Копирование файла",
+    "fs_move" to "Перемещение файла",
+    "fs_tree" to "Дерево папок",
+    "clipboard_read" to "Чтение буфера",
+    "clipboard_write" to "Копирование в буфер",
         "downloads_create" to "Сохранить в Загрузки",
         "termux_status" to "Состояние Termux",
         "termux_run" to "Команда в Termux",

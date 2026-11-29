@@ -49,6 +49,7 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | M8 | Accessibility screen reading (`read_screen`, optional module): read-only UI tree, masked password fields, capped output | [docs/M8_REPORT.md](docs/M8_REPORT.md) |
 | M9 | Screen actions (`screen_tap`, `screen_type`, `screen_scroll`) behind a second switch: per-label confirmation, password fields masked | [docs/M9_REPORT.md](docs/M9_REPORT.md) |
 | M10 | File management (`fs_delete`, `fs_rename`, `fs_mkdir`), relative subpaths, per-path delete grants | [docs/M10_REPORT.md](docs/M10_REPORT.md) |
+| M11 | Copy/move (`fs_copy`, `fs_move`), folder tree (`fs_tree`), clipboard read/write | [docs/M11_REPORT.md](docs/M11_REPORT.md) |
 
 ## What it looks like
 
@@ -87,6 +88,14 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | Delete permission (per path) | File work done in chat |
 |-----------------------------|-----------------------|
 | ![delete](docs/screenshots/64_delete_file_permission.png) | ![files](docs/screenshots/65_chat_file_actions.png) |
+
+| Copy permission (from → to) | Move permission (no Always) | Folder tree |
+|---------------------------|-----------------------------|-------------|
+| ![copy](docs/screenshots/66_fs_copy_permission.png) | ![move](docs/screenshots/67_fs_move_permission.png) | ![tree](docs/screenshots/68_fs_tree_result.png) |
+
+| Clipboard write shows the text | Clipboard read warns | Round-trip verified |
+|--------------------------------|----------------------|---------------------|
+| ![cw](docs/screenshots/69_clipboard_write_permission.png) | ![cr](docs/screenshots/70_clipboard_read_permission.png) | ![rt](docs/screenshots/71_clipboard_roundtrip.png) |
 
 ## Architecture
 
@@ -161,7 +170,7 @@ rust/
   agent-core/        ContextComposer (history budgeting)
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
-docs/                ARCHITECTURE, M1–M10 reports, TECH_DEBT, release notes, screenshots
+docs/                ARCHITECTURE, M1–M11 reports, TECH_DEBT, release notes, screenshots
 dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
 ```
@@ -209,7 +218,7 @@ installing by hand, not acceptable for a store submission. Full history:
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
 - [x] M8: Accessibility module (screen-to-XML) — shipped, read-only
 - [ ] M8.1: act on the screen (tap / type) — Critical risk, confirmation per action
-- [ ] M11: Plugin SDK — stabilize internal Plugin API, docs, samples
+- [ ] M12: Plugin SDK — stabilize internal Plugin API, docs, samples
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)
 - [ ] CI (GitHub Actions): Rust tests + Android build + unit tests

@@ -20,6 +20,8 @@ import app.agentdroid.core.storage.MessageEntity
 import app.agentdroid.core.storage.Redactor
 import app.agentdroid.core.storage.SessionEntity
 import app.agentdroid.core.tools.GetDeviceInfoTool
+import app.agentdroid.core.tools.ClipboardReadTool
+import app.agentdroid.core.tools.ClipboardWriteTool
 import app.agentdroid.core.tools.ListAppsTool
 import app.agentdroid.core.tools.OpenAppTool
 import app.agentdroid.core.tools.OpenUrlTool
@@ -229,6 +231,8 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
             OpenAppTool(context),
             SetAlarmTool(context),
             ListAppsTool(context),
+            ClipboardWriteTool(context),
+            ClipboardReadTool(context),
         )
         try {
             val providerClass = Class.forName("app.agentdroid.tools.fs.FsToolsProvider")
@@ -390,6 +394,7 @@ class ChatViewModel(application: Application) : AndroidViewModel(application) {
     /** Sensitive tools can only be granted per target, never per tool. */
     private val sensitiveTools = setOf(
         "open_url", "open_app", "set_alarm", "screen_tap", "screen_type",
+        "fs_move", "clipboard_read",
     )
 
     /** Tools that need a granted SAF directory for their I/O. */
