@@ -248,6 +248,9 @@ returned to the model.
 `samples/plugin-echo` is a complete v1 plugin with one read-only tool,
 `echo_say` (argument `text`). It builds as a non-debuggable APK even in the
 debug variant, which is required because the host rejects debuggable packages.
+The app's connected-test task depends on
+`:samples:plugin-echo:installDebug`, so device runs and CI install it
+automatically. To try it manually:
 
 ```bash
 ./gradlew :samples:plugin-echo:assembleDebug
@@ -259,9 +262,9 @@ Package: `app.agentdroid.sample.echo`. Manifest:
 `EchoToolService` returns `{"echo": text, "length": n, "call_id": ...}` in the
 result string. The instrumented test
 `PluginExecutionInstrumentedTest` binds this package, runs `echo_say`, then
-exercises `PluginRuntime` enable → tool construction → disable. CI installs the
-sample APK on the emulator before running device tests; the test skips only
-when the sample is absent.
+exercises `PluginRuntime` enable → tool construction → disable. The connected
+test task installs the sample APK first; the test skips only when the sample is
+absent.
 
 ## Compatibility checklist for a new tool
 

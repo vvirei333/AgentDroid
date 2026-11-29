@@ -241,7 +241,8 @@ tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 204 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
 device: `./gradlew connectedDebugAndroidTest` (8 tests: Room round-trip,
 1→2 migration, activity launch, PackageManager signing metadata, and real
-plugin bind/IPC plus grant/signer-change handling).
+plugin bind/IPC plus grant/signer-change handling). The task depends on
+`:samples:plugin-echo:installDebug`, so the sample plugin is installed first.
 
 CI (`.github/workflows/ci.yml`) runs `cargo fmt --check`, the Rust tests, then
 `testDebugUnitTest` + `assembleRelease` + `connectedDebugAndroidTest` on an
