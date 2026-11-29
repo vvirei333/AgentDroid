@@ -172,14 +172,20 @@ sha256sum dist/AgentDroid-<ver>.apk   # Windows: Get-FileHash -Algorithm SHA256
 # 5) ПРОВЕРКА ИМЕННО РЕЛИЗНОГО APK НА УСТРОЙСТВЕ (обязательно!)
 adb install -r dist/AgentDroid-<ver>.apk
 adb shell am start -n app.agentdroid/.MainActivity
-#    -> Настройки/Автономный режим: список инструментов должен содержать все 11
-#       (get_device_info, list_apps, open_url, open_app, set_alarm, fs_list,
-#        fs_read, fs_create, downloads_create, termux_status, termux_run).
+#    -> Настройки/Автономный режим: список инструментов должен содержать все 12
+#       (get_device_info, list_apps, open_url, open_app, set_alarm, read_screen,
+#        fs_list, fs_read, fs_create, downloads_create, termux_status, termux_run).
 #       Если только get_device_info — R8 опять
-#       вырезал провайдеры, проверь keep-правила.
+#       вырезал провайдеры, проверь keep-правила. Если нет read_screen —
+#       модуль accessibility не попал в APK или вырезан R8.
 # 6) доки: CHANGELOG.md, docs/RELEASE_<ver>.md, README (таблица релизов),
 #    HANDOFF (раздел 1 и таблица статуса), docs/TECH_DEBT.md при новых долгах
 # 7) git commit + tag v<ver>; push и gh release create — только по команде юзера
+
+**Язык релизных заметок — всегда английский** (docs/RELEASE_*.md и body на
+GitHub): релиз читают не только русскоязычные. Внутренние доки (HANDOFF,
+REPORT) остаются на русском. Заметки пишем без обёртки «GitHub release body» —
+файл целиком идёт в `gh release create --notes-file`.
 ```
 
 Подпись — debug keystore (`signingConfig = debug`). Для магазина нужен
