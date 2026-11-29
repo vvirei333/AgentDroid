@@ -22,6 +22,7 @@ import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.testTag
 import androidx.core.view.WindowCompat
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.compose.NavHost
@@ -95,6 +96,7 @@ fun AppScaffold() {
                 destinations.forEach { dest ->
                     val selected = currentDestination?.hierarchy?.any { it.route == dest.route } == true
                     NavigationBarItem(
+                        modifier = Modifier.testTag("nav_${dest.route}"),
                         selected = selected,
                         onClick = {
                             navController.navigate(dest.route) {

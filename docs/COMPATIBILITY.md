@@ -10,6 +10,7 @@ result.
 |---|---|---|---|
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | 0.1.7–0.1.8 release APK, manual | Pass: chat, streaming, tools, permission dialogs, SAF, accessibility, Termux, audit, all three tabs, light/dark/dynamic themes, keyboard insets |
 | Android 9 (API 28) | Robolectric 4.14.1, x86_64 | `:app:testDebugUnitTest --tests "*Api28Test"` | Pass: 31/31 tests (storage 8, permission 12, trust presets 11) |
+| Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | `:app:connectedDebugAndroidTest` | Pass: 3/3 instrumented tests (Room session/message round-trip, audit ordering, activity launch) |
 
 ## Not verified yet
 
@@ -75,6 +76,9 @@ image, install the release APK and run the smoke checklist below.
 
 # full JVM suite
 ./gradlew.bat testDebugUnitTest
+
+# instrumented tests (connected device or emulator)
+./gradlew.bat connectedDebugAndroidTest
 
 # physical device smoke
 adb install -r dist/AgentDroid-0.1.8.apk

@@ -15,8 +15,13 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 - API 28 compatibility tests (31) running the storage and permission suites
   under Robolectric Android 9. Full JVM suite is now 151 tests.
 - GitHub Actions CI (`.github/workflows/ci.yml`): Rust formatting and workspace
-  tests, then Android unit tests and a signed release APK on Ubuntu (JDK 17,
-  NDK r28c); APK kept as a build artifact for 7 days.
+  tests, then Android unit tests, a signed release APK and instrumented tests on
+  an API 35 emulator (Ubuntu, JDK 17, NDK r28c); APK kept as a build artifact
+  for 7 days.
+- Instrumented tests (`:app:connectedDebugAndroidTest`): real-SQLite Room
+  round-trip and audit ordering, plus a `MainActivity` launch smoke test.
+  Test tags (`screen_chat`, `screen_activity`, `screen_settings`, `nav_*`) and
+  `testInstrumentationRunner` prepare the Compose UI tests that follow.
 
 ### Changed
 

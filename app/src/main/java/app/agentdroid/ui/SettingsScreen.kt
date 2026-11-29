@@ -40,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
@@ -88,7 +89,12 @@ fun SettingsScreen() {
     var keyRevision by remember { mutableStateOf(0) }
     val hasKey = remember(keyRevision) { secrets.loadKey(FfiChatClient.SECRET_ALIAS) != null }
 
-    Column(modifier = Modifier.fillMaxSize().imePadding()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .imePadding()
+            .testTag("screen_settings"),
+    ) {
         TopAppBar(
             title = { Text(s.tabSettings, style = MaterialTheme.typography.titleLarge) },
             windowInsets = WindowInsets(0, 0, 0, 0),

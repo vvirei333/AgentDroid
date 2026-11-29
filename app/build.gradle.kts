@@ -15,6 +15,7 @@ android {
         targetSdk = 35
         versionCode = 10
         versionName = "0.1.9"
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
     buildTypes {
@@ -96,6 +97,7 @@ dependencies {
     testImplementation(libs.robolectric)
     testImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.junit)
+    androidTestImplementation(libs.androidx.test.runner)
 
     debugImplementation(libs.compose.ui.tooling)
 }

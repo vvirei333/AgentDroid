@@ -90,6 +90,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.unit.dp
 import java.text.SimpleDateFormat
@@ -376,6 +377,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
+            .testTag("screen_chat")
     ) {
         // M3 top app bar. Insets are already consumed by the app Scaffold, so
         // the bar itself must not add the status-bar inset again.

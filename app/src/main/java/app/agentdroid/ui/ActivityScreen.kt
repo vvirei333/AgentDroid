@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -52,7 +53,11 @@ fun ActivityScreen() {
     val s = LocalStrings.current
 
     val fmt = remember { SimpleDateFormat("dd.MM HH:mm:ss", Locale.US) }
-    Column(modifier = Modifier.fillMaxSize()) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .testTag("screen_activity"),
+    ) {
         TopAppBar(
             title = { Text(s.auditTitle, style = MaterialTheme.typography.titleLarge) },
             windowInsets = WindowInsets(0, 0, 0, 0),
