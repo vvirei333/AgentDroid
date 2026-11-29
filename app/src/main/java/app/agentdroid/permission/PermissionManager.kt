@@ -281,6 +281,13 @@ class PermissionManager(context: Context) {
             if (sep <= 0) null else rest.substring(0, sep) to rest.substring(sep + 1)
         }.sortedBy { it.first }
 
+    /** Revokes exactly one (tool, target) grant. */
+    fun revokeTargetGrant(toolName: String, target: String) {
+        val key = targetKey(toolName, target)
+        sessionTargetGrants.remove(key)
+        prefs.edit().remove(key).apply()
+    }
+
     fun revokeTargetGrants() {
         sessionTargetGrants.clear()
         val keys = prefs.all.keys.filter { it.startsWith(KEY_TARGET_PREFIX) }

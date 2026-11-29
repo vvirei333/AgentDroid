@@ -74,6 +74,8 @@ UI → ChatViewModel.send → FfiChatClient.send → Rust ChatRuntime.send_messa
   аргументов (`DeviceActionValidation`); `PermissionManager.evaluate(tool, risk,
   hasGrant, target)` → грант `(tool, target)` проверяется до Sensitive-ветки,
   `DENY` остаётся выше. Диалог показывает цель (URL / «YouTube (package)» / 07:45).
+  Гранты `(tool, target)` перечислены и отзываются по одному в Trust Screen
+  (`TrustSection.kt`, раздел «Разрешено навсегда»); `revokeAllTrust` чистит все.
   **Важно**: без `<queries>` в манифесте (MAIN/LAUNCHER, VIEW http/https,
   SET_ALARM) resolveActivity на Android 11+ возвращает null — инструменты
   «не находят» часы, браузер и приложения; плюс нужен

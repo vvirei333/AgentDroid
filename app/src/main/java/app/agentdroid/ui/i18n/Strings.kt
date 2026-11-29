@@ -110,6 +110,9 @@ interface Strings {
     val customMix: String
     val toolGrants: String
     val change: String
+    val targetGrants: String
+    val targetGrantsBody: String
+    fun targetToolName(tool: String): String
     val grantedDirs: String
     val noneGranted: String
     val fsHint: String
@@ -245,6 +248,15 @@ object En : Strings {
     override val customMix = "Custom mix — the current grants do not match any preset."
     override val toolGrants = "Tool grants"
     override val change = "Change"
+    override val targetGrants = "Always allowed: sites and apps"
+    override val targetGrantsBody =
+        "Grants you gave with \"Always\" in the confirmation dialog. Each one covers only that site or that app."
+    override fun targetToolName(tool: String) = when (tool) {
+        "open_url" -> "Site"
+        "open_app" -> "App"
+        "set_alarm" -> "Alarm"
+        else -> tool
+    }
     override val grantedDirs = "Granted directories (SAF)"
     override val noneGranted = "None granted"
     override val fsHint = "File tools can read and write here"
@@ -396,6 +408,16 @@ object Ru : Strings {
     override val customMix = "Своя настройка — текущие права не совпадают ни с одним пресетом."
     override val toolGrants = "Права инструментов"
     override val change = "Изменить"
+    override val targetGrants = "Разрешено навсегда: сайты и приложения"
+    override val targetGrantsBody =
+        "Права, выданные кнопкой «Всегда» в диалоге. Каждое действует только для " +
+            "этого сайта или этого приложения."
+    override fun targetToolName(tool: String) = when (tool) {
+        "open_url" -> "Сайт"
+        "open_app" -> "Приложение"
+        "set_alarm" -> "Будильник"
+        else -> tool
+    }
     override val grantedDirs = "Разрешённые папки (SAF)"
     override val noneGranted = "Пока нет"
     override val fsHint = "Файловые инструменты могут читать и писать здесь"

@@ -4,6 +4,16 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
+## [Unreleased]
+
+### Added
+
+- Trust Screen now lists the "Always allowed" targets (site / app / alarm) the
+  user created from the confirmation dialog, each with its own **Revoke**.
+  Revoking one asks again next time and leaves the others untouched.
+- `PermissionManager.revokeTargetGrant(tool, target)` + 2 unit tests
+  (68 Kotlin tests total).
+
 ## [0.1.2] — 2026-11-29
 
 `versionCode 3` · `versionName 0.1.2` · APK `AgentDroid-0.1.2.apk` (8.12 MB, debug-signed)

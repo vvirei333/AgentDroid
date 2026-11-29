@@ -122,6 +122,23 @@ class DeviceActionsTest {
     }
 
     @Test
+    fun `one target grant can be revoked without touching the others`() {
+        pm.setTargetGrant("open_app", "com.example.one", Grant.ALLOW_PERSISTENT)
+        pm.setTargetGrant("open_app", "com.example.two", Grant.ALLOW_PERSISTENT)
+        pm.revokeTargetGrant("open_app", "com.example.one")
+        assertEquals(listOf("open_app" to "com.example.two"), pm.listTargetGrants())
+        assertTrue(pm.evaluate("open_app", RiskLevel.Sensitive, true, "com.example.one") is Decision.NeedsUser)
+        assertTrue(pm.evaluate("open_app", RiskLevel.Sensitive, true, "com.example.two") is Decision.Allow)
+    }
+
+    @Test
+    fun `revoking a session target grant works too`() {
+        pm.setTargetGrant("open_url", "example.com", Grant.ALLOW_SESSION)
+        pm.revokeTargetGrant("open_url", "example.com")
+        assertTrue(pm.evaluate("open_url", RiskLevel.Sensitive, true, "example.com") is Decision.NeedsUser)
+    }
+
+    @Test
     fun `persistent target grants are listable and revocable`() {
         pm.setTargetGrant("open_app", "com.example", Grant.ALLOW_PERSISTENT)
         pm.setTargetGrant("open_url", "example.com", Grant.ALLOW_PERSISTENT)

@@ -71,6 +71,6 @@ Google Clock (`com.google.android.deskclock.HandleSetApiCalls`) требует
 - `open_url` не умеет открывать `intent://`, `tel:`, `content:` — намеренно;
 - `open_app` запускает только launcher-activity (не произвольные компоненты);
 - `set_alarm` не читает и не удаляет существующие будильники (только создаёт);
-- точечные гранты пока не показаны списком в Trust Screen — их видно в аудите
-  (`docs/screenshots/46_audit_device_actions.png`), снять можно «Отозвать все
-  права» (TECH_DEBT #30).
+- точечные гранты видны в Trust Screen (раздел «Разрешено навсегда: сайты и
+  приложения») и снимаются по одному; аудит показывает и выдачу, и отзыв
+  (`docs/screenshots/46_audit_device_actions.png`).

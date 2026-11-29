@@ -118,6 +118,39 @@ fun TrustSection(knownTools: List<Tool>) {
         }
     }
 
+    // -- Per-target grants (device actions: this site / this app) -------------
+
+    Text(s.targetGrants, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    val targetGrants = remember(revision) { permissions.listTargetGrants() }
+    if (targetGrants.isEmpty()) {
+        Text(s.noneGranted, style = MaterialTheme.typography.bodySmall)
+    } else {
+        Text(
+            s.targetGrantsBody,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        targetGrants.forEach { (tool, target) ->
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(target, style = MaterialTheme.typography.bodyMedium)
+                    Text(
+                        s.targetToolName(tool),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                TextButton(onClick = {
+                    permissions.revokeTargetGrant(tool, target)
+                    revision++
+                }) { Text(s.revoke) }
+            }
+        }
+    }
+
     // -- Granted directories (per-directory scopes, M5) -----------------------
 
     Text(s.grantedDirs, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))

@@ -53,9 +53,13 @@ audit log → multi-session chat → EN/RU interface.
 |---------------|-----------|
 | ![settings](docs/screenshots/37_settings_ru.png) | ![audit](docs/screenshots/39_audit_ru.png) |
 
-| Permission: open link | Permission: launch app | Alarm created |
-|----------------------|----------------------|---------------|
-| ![url](docs/screenshots/42_open_url_permission.png) | ![app](docs/screenshots/43_open_app_permission.png) | ![alarm](docs/screenshots/44_alarm_set.png) |
+| Always-allowed targets | Permission: open link | Permission: launch app |
+|------------------------|-----------------------|------------------------|
+| ![targets](docs/screenshots/47_trust_target_grants.png) | ![url](docs/screenshots/42_open_url_permission.png) | ![app](docs/screenshots/43_open_app_permission.png) |
+
+| Alarm created on the device | After revoking one target, it asks again |
+|-----------------------------|------------------------------------------|
+| ![alarm](docs/screenshots/44_alarm_set.png) | ![reask](docs/screenshots/48_revoke_reasks.png) |
 
 ## Architecture
 
@@ -96,7 +100,8 @@ Key decisions (full rationale in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)):
   history; redaction filters on all log/error paths.
 - Grants: ASK / DENY / ALLOW_SESSION / ALLOW_PERSISTENT per tool; Sensitive
   risk always requires live confirmation unless the user tapped "Always" for
-  that exact target (host / package / alarms); SAF trees and MediaStore
+  that exact target (host / package / alarms); such targets are listed in the
+  Trust Screen and revocable one by one; SAF trees and MediaStore
   capabilities are scoped separately. Device actions use system Intents only:
   http(s) via `ACTION_VIEW`, `getLaunchIntentForPackage`, and
   `AlarmClock.ACTION_SET_ALARM` — no accessibility, no shell, no root.
@@ -162,7 +167,6 @@ installing by hand, not acceptable for a store submission. Full history:
 ## Roadmap (remaining)
 
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
-- [ ] Trust Screen: show and revoke individual per-target grants
 - [ ] M8: Accessibility module (screen-to-XML) with strictest controls
 - [ ] M9: Plugin SDK — stabilize internal Plugin API, docs, samples
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
