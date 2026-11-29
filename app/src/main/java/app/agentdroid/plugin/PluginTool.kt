@@ -11,6 +11,8 @@ class PluginTool(
     private val plugin: LoadedPlugin,
     private val spec: ToolSpec,
     private val client: PluginClient,
+    /** Re-reads the current grant, package and manifest before every call. */
+    private val revalidate: () -> LoadedPlugin?,
 ) : Tool {
 
     override val name: String get() = spec.name
@@ -24,8 +26,19 @@ class PluginTool(
 
     override fun spec(): ToolSpec = spec
 
-    override suspend fun execute(argumentsJson: String): ToolResult =
-        client.execute(plugin, spec.name, argumentsJson)
+    override suspend fun execute(argumentsJson: String): ToolResult {
+        // The tool list can be older than the installed APK or the current
+        // grant. Revalidate here so a disabled plugin, a changed signer or a
+        // replaced manifest cannot run under a stale risk decision.
+        val current = revalidate()
+            ?: return ToolResult("plugin is no longer enabled or trusted", isError = true)
+        val currentSpec = current.manifest.tools.firstOrNull { it.name == spec.name }
+            ?: return ToolResult("plugin tool is no longer available", isError = true)
+        if (currentSpec != spec) {
+            return ToolResult("plugin tool changed; reopen or restart to reload it", isError = true)
+        }
+        return client.execute(current, spec.name, argumentsJson)
+    }
 
     override fun toString(): String = "PluginTool(${plugin.packageName}/$name)"
 }

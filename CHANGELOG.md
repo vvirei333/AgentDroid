@@ -13,14 +13,16 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
   bounded arguments/results, per-package signer pinning, enable/disable with a
   fingerprint confirmation, and a sample `:samples:plugin-echo` APK. Plugin
   tools appear in the registry and trust list immediately; core tool names
-  cannot be shadowed. A real device bind/IPC test runs in CI, and a
-  release-build run with a local OpenAI-compatible fixture had the model call
-  `echo_say` and received the plugin's result.
+  cannot be shadowed. Grant, signer, installed manifest and the tool spec are
+  rechecked before every call, so a stale tool cannot run after disable or a
+  plugin update. A real device bind/IPC test runs in CI, and a release-build run
+  with a local OpenAI-compatible fixture had the model call `echo_say` and
+  received the plugin's result.
 
 ### Tests
 
 - Kotlin 204/204 JVM (app 154, core:model 8, fs 13, termux 16, accessibility 13),
-  Rust 23/23, Android 16 device 8/8 instrumented; release APK signed with the
+  Rust 23/23, Android 16 device 9/9 instrumented; release APK signed with the
   project release key.
 
 ### Fixed

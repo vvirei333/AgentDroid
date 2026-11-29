@@ -74,6 +74,29 @@ class PluginExecutionInstrumentedTest {
     }
 
     @Test
+    fun refusesAStaleToolAfterThePluginIsDisabled() = runBlocking {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        assumeTrue(
+            "sample echo plugin is not installed",
+            InstalledPluginPackageSource(context).load(SAMPLE_PACKAGE) != null,
+        )
+        val runtime = PluginRuntime(context)
+        try {
+            assertTrue("runtime refused to enable the sample", runtime.enable(SAMPLE_PACKAGE))
+            val tool = runtime.tools()
+                .filterIsInstance<PluginTool>()
+                .firstOrNull { it.name == "echo_say" }
+            assertTrue("echo_say was not registered", tool != null)
+
+            runtime.disable(SAMPLE_PACKAGE)
+            val result = tool!!.execute("""{"text":"stale"}""")
+            assertTrue("a disabled plugin must not execute through a stale tool", result.isError)
+        } finally {
+            runtime.disable(SAMPLE_PACKAGE)
+        }
+    }
+
+    @Test
     fun reportsAChangedSignerWithoutHidingTheCandidate() {
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         assumeTrue(

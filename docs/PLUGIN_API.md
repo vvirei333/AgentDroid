@@ -142,8 +142,9 @@ when (val result = loader.load("com.example.weather")) {
 validates each package with `inspect`, and stores user grants through
 `PluginGrants` (SharedPreferences, package → pinned signer set). A grant is
 removed immediately when the user disables the plugin; `tools()` revalidates
-every enabled package on each registry build. Name collisions never replace a
-core tool: first registration wins and the collision is logged.
+every enabled package on each registry build, and each call rechecks the grant,
+installed signer and manifest again. Name collisions never replace a core tool:
+first registration wins and the collision is logged.
 
 The manifest is read with a 256 KiB cap, strict UTF-8 and a zip-entry check, so
 a malformed APK cannot exhaust the parser. An unknown package, missing asset,
@@ -197,6 +198,10 @@ interface IPluginToolService {
 
 - The host binds one short-lived service per call with `BIND_AUTO_CREATE`, sends
   the call, then unbinds. It never shares one binder across concurrent turns.
+- Before binding, the current grant, signer and manifest are revalidated. A
+  stale tool is refused after disable, uninstall or a signer change; a tool
+  whose spec changed is refused until the registry is reloaded, so an update
+  cannot bypass the risk decision made for the old spec.
 - The return value is a strict JSON envelope:
 
 ```json
@@ -282,4 +287,4 @@ absent.
 | API | Date | Change |
 |-----|------|--------|
 | 1 | 2026-11-29 | Initial frozen surface: `ToolSpec`, manifest v1, APK-signature trust. |
-| 1 | 2026-11-29 | Host execution: AIDL transport, per-call bind, 30 s timeout, strict envelope, Settings grants, sample plugin. |
+| 1 | 2026-11-29 | Host execution: AIDL transport, per-call bind and revalidation, 30 s timeout, strict envelope, Settings grants, sample plugin. |

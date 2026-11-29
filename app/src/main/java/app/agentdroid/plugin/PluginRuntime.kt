@@ -85,7 +85,7 @@ class PluginRuntime(private val context: Context) {
                         AppLog.w("PluginRuntime", "enabled plugin has no service: $packageName")
                     } else {
                         result.plugin.manifest.tools.forEach { spec ->
-                            add(PluginTool(result.plugin, spec, client))
+                            add(PluginTool(result.plugin, spec, client) { currentPlugin(packageName) })
                         }
                     }
                 }
@@ -97,6 +97,18 @@ class PluginRuntime(private val context: Context) {
 
     fun revokeAll() {
         grants.enabledPackages().forEach(grants::disable)
+    }
+
+    /** Current enabled + trusted package, or null after revoke/uninstall/update. */
+    private fun currentPlugin(packageName: String): LoadedPlugin? {
+        if (packageName !in grants.enabledPackages()) return null
+        return when (val result = loader().load(packageName)) {
+            is PluginLoadResult.Loaded -> result.plugin
+            is PluginLoadResult.Rejected -> {
+                AppLog.w("PluginRuntime", "plugin rejected at call time: $packageName — ${result.reason}")
+                null
+            }
+        }
     }
 
     private fun loader() = PluginLoader(

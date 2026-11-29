@@ -239,9 +239,10 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
 tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 204 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
-device: `./gradlew connectedDebugAndroidTest` (8 tests: Room round-trip,
-1→2 migration, activity launch, PackageManager signing metadata, and real
-plugin bind/IPC plus grant/signer-change handling). The task depends on
+device: `./gradlew connectedDebugAndroidTest` (9 tests: Room round-trip,
+1→2 migration, activity launch, PackageManager signing metadata, real plugin
+bind/IPC, stale-tool rejection after disable, and grant/signer-change
+handling). The task depends on
 `:samples:plugin-echo:installDebug`, so the sample plugin is installed first.
 
 CI (`.github/workflows/ci.yml`) runs `cargo fmt --check`, the Rust tests, then
@@ -253,7 +254,7 @@ build artifact for 7 days.
 
 | Version | Date | APK | Notes |
 |---------|------|-----|-------|
-| 0.1.10 | 2026-11-29 | `AgentDroid-0.1.10.apk` | Plugin SDK execution; see [CHANGELOG.md](CHANGELOG.md) |
+| 0.1.10 | 2026-11-29 | `AgentDroid-0.1.10.apk` | Plugin SDK execution; [release notes](docs/RELEASE_0.1.10.md) |
 | 0.1.3 | 2026-11-29 | `AgentDroid-0.1.3.apk` | [docs/RELEASE_0.1.3.md](docs/RELEASE_0.1.3.md) |
 | 0.1.2 | 2026-11-29 | `AgentDroid-0.1.2.apk` | [docs/RELEASE_0.1.2.md](docs/RELEASE_0.1.2.md) |
 | 0.1.0 | 2026-11-28 | `AgentDroid-0.1.0.apk` | first public build (M1–M6) |
