@@ -100,6 +100,7 @@ interface Strings {
     val apiKey: String
     val apiKeyBody: String
     val replaceKey: String
+    val newKey: String
     val systemPrompt: String
     val optional: String
     val testConnection: String
@@ -108,6 +109,13 @@ interface Strings {
     fun testFail(detail: String): String
     val language: String
     val languageBody: String
+    val appearance: String
+    val appearanceBody: String
+    val themeSystem: String
+    val themeLight: String
+    val themeDark: String
+    val materialYou: String
+    val materialYouBody: String
     val saved: String
     val keyDeleted: String
     val deleteKey: String
@@ -277,6 +285,7 @@ object En : Strings {
     override val apiKey = "API key"
     override val apiKeyBody = "Stored encrypted (Android Keystore). Never logged, never included in chat history."
     override val replaceKey = "Replace stored key"
+    override val newKey = "New key"
     override val systemPrompt = "System prompt"
     override val optional = "optional"
     override val testConnection = "Test connection"
@@ -285,6 +294,13 @@ object En : Strings {
     override fun testFail(detail: String) = "Connection failed: $detail"
     override val language = "Language"
     override val languageBody = "Interface language. Independent of the system language."
+    override val appearance = "Appearance"
+    override val appearanceBody = "The theme follows the system by default."
+    override val themeSystem = "System"
+    override val themeLight = "Light"
+    override val themeDark = "Dark"
+    override val materialYou = "Material You colors"
+    override val materialYouBody = "Use the wallpaper palette (Android 12+)."
     override val saved = "Saved"
     override val keyDeleted = "API key deleted"
     override val deleteKey = "Delete stored API key"
@@ -505,6 +521,7 @@ object Ru : Strings {
     override val apiKey = "API-ключ"
     override val apiKeyBody = "Хранится в зашифрованном виде (Android Keystore). Не логируется и не попадает в историю чата."
     override val replaceKey = "Заменить сохранённый ключ"
+    override val newKey = "Новый ключ"
     override val systemPrompt = "Системный промпт"
     override val optional = "необязательно"
     override val testConnection = "Проверить подключение"
@@ -513,6 +530,13 @@ object Ru : Strings {
     override fun testFail(detail: String) = "Не удалось подключиться: $detail"
     override val language = "Язык"
     override val languageBody = "Язык интерфейса. Не зависит от языка системы."
+    override val appearance = "Оформление"
+    override val appearanceBody = "По умолчанию тема следует системе."
+    override val themeSystem = "Системная"
+    override val themeLight = "Светлая"
+    override val themeDark = "Тёмная"
+    override val materialYou = "Цвета Material You"
+    override val materialYouBody = "Палитра обоев (Android 12+)."
     override val saved = "Сохранено"
     override val keyDeleted = "API-ключ удалён"
     override val deleteKey = "Удалить сохранённый ключ"

@@ -2,15 +2,22 @@ package app.agentdroid.ui
 
 import android.app.Application
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
@@ -43,6 +50,7 @@ import app.agentdroid.ui.i18n.Strings
  * presets with FULL preview before apply, and a one-tap "revoke everything"
  * — also previewed. No preset can grant Sensitive tools persistently.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun TrustSection(knownTools: List<Tool>) {
     val context = LocalContextApplication()
@@ -64,13 +72,10 @@ fun TrustSection(knownTools: List<Tool>) {
 
     // -- Batch presets (M5) ---------------------------------------------------
 
-    Text(s.trustPresets, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    SectionLabel(s.trustPresets)
     val toolNames = knownTools.map { it.name }
     val activePreset = remember(revision) { Preset.entries.firstOrNull { matchesPreset(permissions, it, toolNames) } }
-    Row(
-        modifier = Modifier.horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Preset.entries.forEach { preset ->
             FilterChip(
                 selected = preset == activePreset,
@@ -102,40 +107,40 @@ fun TrustSection(knownTools: List<Tool>) {
 
     // -- Per-tool grants ------------------------------------------------------
 
-    Text(s.toolGrants, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    SectionLabel(s.toolGrants)
     knownTools.forEach { tool ->
         val policy = remember(revision, tool.name) { permissions.getPolicy(tool.name) }
         val capability = PlatformCapabilities.capabilityFor(tool.name)
         val capabilityOn = capability == null ||
             remember(revision, capability) { permissions.isCapabilityEnabled(capability) }
-        Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(tool.name, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    describeGrant(policy.grant, s),
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                // A grant without its platform capability is a promise the
-                // tool cannot keep: say so where the grant is displayed.
-                if (!capabilityOn && policy.grant != Grant.DENY) {
-                    Text(
-                        s.capabilityOff,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.error,
-                    )
+        ListItem(
+            headlineContent = { Text(tool.name) },
+            supportingContent = {
+                Column {
+                    Text(describeGrant(policy.grant, s))
+                    // A grant without its platform capability is a promise
+                    // the tool cannot keep: say so where it is displayed.
+                    if (!capabilityOn && policy.grant != Grant.DENY) {
+                        Text(
+                            s.capabilityOff,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
                 }
-            }
-            TextButton(onClick = {
-                permissions.setPolicy(tool.name, ToolPolicy(nextGrant(policy.grant)))
-                revision++
-            }) { Text(s.change) }
-        }
+            },
+            trailingContent = {
+                TextButton(onClick = {
+                    permissions.setPolicy(tool.name, ToolPolicy(nextGrant(policy.grant)))
+                    revision++
+                }) { Text(s.change) }
+            },
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        )
     }
 
     // -- Per-target grants (device actions: this site / this app) -------------
 
-    Text(s.targetGrants, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    SectionLabel(s.targetGrants)
     val targetGrants = remember(revision) { permissions.listTargetGrants() }
     if (targetGrants.isEmpty()) {
         Text(s.noneGranted, style = MaterialTheme.typography.bodySmall)
@@ -146,58 +151,49 @@ fun TrustSection(knownTools: List<Tool>) {
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         targetGrants.forEach { (tool, target) ->
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-                verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(target, style = MaterialTheme.typography.bodyMedium)
-                    Text(
-                        s.targetToolName(tool),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = {
-                    permissions.revokeTargetGrant(tool, target)
-                    revision++
-                }) { Text(s.revoke) }
-            }
+            ListItem(
+                headlineContent = { Text(target) },
+                supportingContent = { Text(s.targetToolName(tool)) },
+                trailingContent = {
+                    TextButton(onClick = {
+                        permissions.revokeTargetGrant(tool, target)
+                        revision++
+                    }) { Text(s.revoke) }
+                },
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            )
         }
     }
 
     // -- Granted directories (per-directory scopes, M5) -----------------------
 
-    Text(s.grantedDirs, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    SectionLabel(s.grantedDirs)
     val trees = remember(revision) { permissions.listTreeGrants() }
     if (trees.isEmpty()) {
         Text(s.noneGranted, style = MaterialTheme.typography.bodySmall)
     } else {
         trees.forEach { uri ->
-            Row(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(treeLabel(permissions, uri), style = MaterialTheme.typography.bodySmall)
-                    Text(
-                        s.fsHint,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                TextButton(onClick = {
-                    previewTitle = s.revoke
-                    previewLines = listOf(s.fsHint)
-                    previewAction = {
-                        permissions.revokeTree(uri)
-                        revision++
-                    }
-                }) { Text(s.revoke) }
-            }
+            ListItem(
+                headlineContent = { Text(treeLabel(permissions, uri)) },
+                supportingContent = { Text(s.fsHint) },
+                trailingContent = {
+                    TextButton(onClick = {
+                        previewTitle = s.revoke
+                        previewLines = listOf(s.fsHint)
+                        previewAction = {
+                            permissions.revokeTree(uri)
+                            revision++
+                        }
+                    }) { Text(s.revoke) }
+                },
+                colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+            )
         }
     }
 
     // -- Platform capabilities --------------------------------------------------
 
-    Text(s.capabilities, style = MaterialTheme.typography.titleSmall, modifier = Modifier.padding(top = 12.dp))
+    SectionLabel(s.capabilities)
     val capabilities = listOf(
         Triple("downloads_mediastore", s.downloads, s.downloadsDesc),
         Triple("termux_enabled", s.termux, s.termuxDesc),
@@ -206,23 +202,17 @@ fun TrustSection(knownTools: List<Tool>) {
     )
     capabilities.forEach { (id, title, description) ->
         val enabled = remember(revision, id) { permissions.isCapabilityEnabled(id) }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(title, style = MaterialTheme.typography.bodyMedium)
-                Text(
-                    description,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(checked = enabled, onCheckedChange = {
-                permissions.setCapabilityEnabled(id, it)
-                revision++
-            })
-        }
+        ListItem(
+            headlineContent = { Text(title) },
+            supportingContent = { Text(description) },
+            trailingContent = {
+                Switch(checked = enabled, onCheckedChange = {
+                    permissions.setCapabilityEnabled(id, it)
+                    revision++
+                })
+            },
+            colors = ListItemDefaults.colors(containerColor = androidx.compose.ui.graphics.Color.Transparent),
+        )
     }
 
     // The app capability only makes the tool usable; the OS service is a
@@ -285,8 +275,12 @@ fun TrustSection(knownTools: List<Tool>) {
             onDismissRequest = { previewLines = null; previewAction = null },
             title = { Text(previewTitle) },
             text = {
-                Column {
-                    lines.forEach { Text(it, style = MaterialTheme.typography.bodySmall) }
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
+                    lines.forEach { Text(it, style = MaterialTheme.typography.bodyMedium) }
                 }
             },
             confirmButton = {
@@ -301,6 +295,17 @@ fun TrustSection(knownTools: List<Tool>) {
             },
         )
     }
+}
+
+/** Section header inside the settings page, per the M3 list-header role. */
+@Composable
+private fun SectionLabel(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier.padding(top = 20.dp, bottom = 4.dp),
+    )
 }
 
 private fun treeLabel(permissions: PermissionManager, uri: android.net.Uri): String =

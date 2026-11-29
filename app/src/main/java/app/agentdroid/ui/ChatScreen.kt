@@ -15,12 +15,17 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -32,30 +37,39 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.IconButton
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilledIconButton
-import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilledIconButton
+import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -130,6 +144,11 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             title = { Text(s.permissionRequired) },
             text = {
                 val toolLabel = s.toolLabels[conf.toolName] ?: conf.toolName
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState()),
+                ) {
                 Text(
                     when {
                         conf.needsDirectory ->
@@ -173,6 +192,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                             s.permissionRunBody(toolLabel, s.confirmationReason(conf.reason))
                     }
                 )
+                }
             },
             confirmButton = {
                 Row {
@@ -200,86 +220,83 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
         ModalBottomSheet(onDismissRequest = { showSessions = false }) {
             Text(
                 s.sessions,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(horizontal = 24.dp, vertical = 8.dp),
             )
-            LazyColumn(modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp)) {
+            LazyColumn(
+                modifier = Modifier.fillMaxWidth(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+            ) {
                 item {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clickable {
-                                viewModel.newSession()
-                                showSessions = false
-                            }
-                            .padding(horizontal = 16.dp, vertical = 14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(Icons.Filled.Add, contentDescription = null)
+                    ListItem(
+                        headlineContent = { Text(s.newChat) },
+                        leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
+                        modifier = Modifier.clickable {
+                            viewModel.newSession()
+                            showSessions = false
+                        },
+                    )
+                }
+                item {
+                    HorizontalDivider(
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
+                if (sessions.isEmpty()) {
+                    item {
                         Text(
-                            s.newChat,
+                            s.sessionsEmpty,
                             style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.padding(start = 12.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 16.dp),
                         )
                     }
                 }
-                if (sessions.isEmpty()) {
-                    item { Text(s.sessionsEmpty, modifier = Modifier.padding(16.dp)) }
-                }
                 items(sessions, key = { it.id }) { session ->
                     val isActive = session.id == currentSession
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 8.dp, vertical = 2.dp)
-                            .clip(MaterialTheme.shapes.small)
-                            .background(
-                                if (isActive) MaterialTheme.colorScheme.surfaceVariant
-                                else androidx.compose.ui.graphics.Color.Transparent
-                            ),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clickable {
-                                    viewModel.selectSession(session.id)
-                                    showSessions = false
-                                }
-                                .padding(8.dp),
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(
-                                    sessionTitle(session.title, s),
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    fontWeight = if (isActive) androidx.compose.ui.text.font.FontWeight.SemiBold else null,
-                                )
-                                if (isActive) {
-                                    Text(
-                                        "  " + s.current,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                            }
+                    ListItem(
+                        headlineContent = {
+                            Text(
+                                sessionTitle(session.title, s),
+                                fontWeight = if (isActive) FontWeight.SemiBold else null,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            )
+                        },
+                        supportingContent = {
                             Text(
                                 SimpleDateFormat("dd.MM HH:mm", Locale.US)
                                     .format(Date(session.updatedAt)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                        }
-                        IconButton(onClick = {
-                            renameTarget = session.id to sessionTitle(session.title, s)
-                        }) {
-                            Icon(Icons.Filled.Edit, contentDescription = s.rename)
-                        }
-                        IconButton(onClick = {
-                            deleteTarget = session.id to sessionTitle(session.title, s)
-                        }) {
-                            Icon(Icons.Filled.Delete, contentDescription = s.delete)
-                        }
-                    }
+                        },
+                        leadingContent = {
+                            RadioButton(selected = isActive, onClick = null)
+                        },
+                        trailingContent = {
+                            Row {
+                                IconButton(onClick = {
+                                    renameTarget = session.id to sessionTitle(session.title, s)
+                                }) {
+                                    Icon(Icons.Filled.Edit, contentDescription = s.rename)
+                                }
+                                IconButton(onClick = {
+                                    deleteTarget = session.id to sessionTitle(session.title, s)
+                                }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = s.delete)
+                                }
+                            }
+                        },
+                        colors = ListItemDefaults.colors(
+                            containerColor = if (isActive)
+                                MaterialTheme.colorScheme.secondaryContainer
+                            else MaterialTheme.colorScheme.surface,
+                        ),
+                        modifier = Modifier.clickable {
+                            viewModel.selectSession(session.id)
+                            showSessions = false
+                        },
+                    )
                 }
             }
         }
@@ -291,7 +308,13 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             onDismissRequest = { renameTarget = null },
             title = { Text(s.rename) },
             text = {
-                OutlinedTextField(value = newTitle, onValueChange = { newTitle = it }, singleLine = true)
+                OutlinedTextField(
+                    value = newTitle,
+                    onValueChange = { newTitle = it },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = MaterialTheme.shapes.small,
+                )
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -310,11 +333,23 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             onDismissRequest = { deleteTarget = null },
             title = { Text(s.deleteTitle) },
             text = { Text(s.deleteBody(title)) },
+            icon = {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error,
+                )
+            },
             confirmButton = {
-                TextButton(onClick = {
-                    viewModel.deleteSession(id)
-                    deleteTarget = null
-                }) { Text(s.delete) }
+                TextButton(
+                    onClick = {
+                        viewModel.deleteSession(id)
+                        deleteTarget = null
+                    },
+                    colors = ButtonDefaults.textButtonColors(
+                        contentColor = MaterialTheme.colorScheme.error,
+                    ),
+                ) { Text(s.delete) }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) { Text(s.cancel) }
@@ -341,54 +376,51 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
         modifier = Modifier
             .fillMaxSize()
             .imePadding()
-            .padding(horizontal = 8.dp)
     ) {
-        // Top bar: sessions switcher + new chat (M7-lite). Labeled buttons —
-        // icon-only actions proved hard to discover.
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                "AgentDroid",
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            IconButton(onClick = { showSessions = true }) {
-                Icon(
-                    Icons.AutoMirrored.Filled.List,
-                    contentDescription = s.sessions,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(
-                onClick = {
-                    val text = viewModel.exportCurrentChat()
-                    if (!text.isNullOrBlank()) {
-                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(android.content.Intent.EXTRA_TEXT, text)
-                        }
-                        shareContext.startActivity(
-                            android.content.Intent.createChooser(send, s.shareChat)
+        // M3 top app bar. Insets are already consumed by the app Scaffold, so
+        // the bar itself must not add the status-bar inset again.
+        val sessionName = sessions.firstOrNull { it.id == currentSession }
+            ?.let { sessionTitle(it.title, s) }
+        TopAppBar(
+            title = {
+                Column {
+                    Text("AgentDroid", style = MaterialTheme.typography.titleLarge)
+                    if (!sessionName.isNullOrBlank()) {
+                        Text(
+                            sessionName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
                         )
                     }
-                },
-            ) {
-                Icon(
-                    Icons.Default.Share,
-                    contentDescription = s.shareChat,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            IconButton(onClick = { viewModel.newSession() }) {
-                Icon(
-                    Icons.Filled.Add,
-                    contentDescription = s.newChat,
-                    tint = MaterialTheme.colorScheme.primary,
-                )
-            }
-        }
+                }
+            },
+            actions = {
+                IconButton(onClick = { showSessions = true }) {
+                    Icon(Icons.AutoMirrored.Filled.List, contentDescription = s.sessions)
+                }
+                IconButton(
+                    onClick = {
+                        val text = viewModel.exportCurrentChat()
+                        if (!text.isNullOrBlank()) {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, text)
+                            }
+                            shareContext.startActivity(
+                                android.content.Intent.createChooser(send, s.shareChat)
+                            )
+                        }
+                    },
+                ) {
+                    Icon(Icons.Default.Share, contentDescription = s.shareChat)
+                }
+                IconButton(onClick = { viewModel.newSession() }) {
+                    Icon(Icons.Filled.Add, contentDescription = s.newChat)
+                }
+            },
+            windowInsets = WindowInsets(0, 0, 0, 0),
+        )
         state.notice?.let { notice ->
             val text = when (notice) {
                 ChatNotice.STOPPED -> s.stoppedByUser
@@ -397,7 +429,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 text,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
         state.status?.let { status ->
@@ -405,7 +437,7 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                 status,
                 color = MaterialTheme.colorScheme.error,
                 style = MaterialTheme.typography.bodySmall,
-                modifier = Modifier.padding(vertical = 4.dp),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
             )
         }
 
@@ -413,25 +445,27 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
         LazyColumn(
             state = listState,
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             if (state.messages.isEmpty()) {
                 item {
-                    Column(modifier = Modifier.padding(top = 40.dp, start = 8.dp, end = 8.dp)) {
-                        Text(s.welcomeTitle, style = MaterialTheme.typography.titleMedium)
+                    Column(modifier = Modifier.padding(top = 24.dp)) {
+                        Text(s.welcomeTitle, style = MaterialTheme.typography.headlineSmall)
                         Text(
                             s.welcomeBody,
-                            style = MaterialTheme.typography.bodyMedium,
+                            style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
+                            modifier = Modifier.padding(top = 8.dp, bottom = 20.dp),
                         )
                         if (!state.isConfigured) {
                             Button(onClick = onOpenSettings) { Text(s.openSettings) }
                         } else {
                             Text(
                                 s.tryAsking,
-                                style = MaterialTheme.typography.labelMedium,
+                                style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(bottom = 4.dp),
                             )
                             val examples = buildList {
                                 add(s.example1)
@@ -443,17 +477,28 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
                                 Card(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(top = 6.dp)
+                                        .padding(top = 8.dp)
                                         .clickable { input = example },
                                     colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.surfaceVariant
+                                        containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
                                     ),
+                                    elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
                                 ) {
-                                    Text(
-                                        example,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                                    )
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Text(
+                                            example,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            modifier = Modifier.weight(1f),
+                                        )
+                                        Icon(
+                                            Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                                            contentDescription = null,
+                                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -492,42 +537,49 @@ fun ChatScreen(onOpenSettings: () -> Unit = {}, viewModel: ChatViewModel = viewM
             }
         }
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(vertical = 8.dp),
-            verticalAlignment = Alignment.Bottom,
-        ) {
-            OutlinedTextField(
-                value = input,
-                onValueChange = { input = it },
-                modifier = Modifier.weight(1f),
-                placeholder = { Text(if (state.isConfigured) s.message else s.configureFirst) },
-                // Typing stays possible while the model streams: the send
-                // button becomes Stop, but composing the next message is fine.
-                enabled = state.isConfigured,
-                maxLines = 5,
-            )
-            if (state.streaming) {
-                IconButton(onClick = { viewModel.stop() }) {
-                    Icon(Icons.Filled.Stop, contentDescription = s.stop)
-                }
-            } else {
-                val canSend = state.isConfigured && input.isNotBlank()
-                FilledIconButton(
-                    onClick = {
-                        viewModel.send(input)
-                        input = ""
-                    },
-                    enabled = canSend,
-                    colors = IconButtonDefaults.filledIconButtonColors(
-                        containerColor = MaterialTheme.colorScheme.primary,
-                        contentColor = MaterialTheme.colorScheme.onPrimary,
-                        disabledContainerColor = androidx.compose.ui.graphics.Color.Transparent,
-                        disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.5f),
+        // M3 bottom input bar: one text field plus the primary action, on a
+        // filled surface so it reads as a separate region of the screen.
+        Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.Bottom,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = input,
+                    onValueChange = { input = it },
+                    modifier = Modifier.weight(1f),
+                    placeholder = { Text(if (state.isConfigured) s.message else s.configureFirst) },
+                    // Typing stays possible while the model streams: the send
+                    // button becomes Stop, but composing the next message is fine.
+                    enabled = state.isConfigured,
+                    maxLines = 5,
+                    shape = MaterialTheme.shapes.extraLarge,
+                    colors = OutlinedTextFieldDefaults.colors(
+                        unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
                     ),
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = s.send)
+                )
+                if (state.streaming) {
+                    FilledTonalIconButton(
+                        onClick = { viewModel.stop() },
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(Icons.Filled.Stop, contentDescription = s.stop)
+                    }
+                } else {
+                    val canSend = state.isConfigured && input.isNotBlank()
+                    FilledIconButton(
+                        onClick = {
+                            viewModel.send(input)
+                            input = ""
+                        },
+                        enabled = canSend,
+                        modifier = Modifier.size(48.dp),
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = s.send)
+                    }
                 }
             }
         }
@@ -548,10 +600,14 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
         contentAlignment = if (isUser) Alignment.CenterEnd else Alignment.CenterStart,
     ) {
         Card(
+            shape = MaterialTheme.shapes.large,
             colors = CardDefaults.cardColors(
-                containerColor = if (isUser) MaterialTheme.colorScheme.primaryContainer
-                else MaterialTheme.colorScheme.surfaceVariant
+                containerColor = if (isUser) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.surfaceContainerHigh,
+                contentColor = if (isUser) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurface,
             ),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             modifier = Modifier
                 .widthIn(max = 340.dp)
                 .combinedClickable(
@@ -565,28 +621,35 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
                     },
                 ),
         ) {
-            Column(modifier = Modifier.padding(10.dp)) {
+            Column(modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                 if (showTypingIndicator) {
                     TypingIndicator()
                 }
                 MessageText.segments(message.text).forEach { segment ->
                     when (segment) {
-                        is MessageSegment.Prose -> MarkdownText(segment.text)
+                        is MessageSegment.Prose -> MarkdownText(segment.text, onUserBubble = isUser)
                         is MessageSegment.Tool -> ToolChip(segment.name)
                     }
+                }
+                // Meta text sits on the bubble itself, so its color must
+                // follow the bubble content color, not the page background.
+                val metaColor = if (isUser) {
+                    MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f)
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
                 }
                 if (copied) {
                     Text(
                         s.copied,
                         style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        color = metaColor,
                     )
                 } else if (showTokens) {
                     message.totalTokens?.let {
                         Text(
                             s.tokens(it),
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = metaColor,
                         )
                     }
                 }
@@ -597,8 +660,16 @@ private fun MessageBubble(message: ChatMessage, showTypingIndicator: Boolean = f
 
 /** Assistant prose with the small Markdown subset models actually emit. */
 @Composable
-private fun MarkdownText(text: String) {
-    val codeBackground = MaterialTheme.colorScheme.surface
+private fun MarkdownText(text: String, onUserBubble: Boolean = false) {
+    // Inline code needs its own surface; on a primary user bubble the page
+    // surface would clash, so use a translucent onPrimary overlay instead.
+    val codeBackground = if (onUserBubble) {
+        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.surfaceContainerHighest
+    }
+    val codeColor = if (onUserBubble) MaterialTheme.colorScheme.onPrimary
+    else MaterialTheme.colorScheme.onSurface
     MarkdownLite.blocks(text).forEach { block ->
         when (block) {
             is MdBlock.Paragraph -> Text(
@@ -609,6 +680,8 @@ private fun MarkdownText(text: String) {
                                 fontWeight = if (run.bold) FontWeight.SemiBold else null,
                                 fontFamily = if (run.code) FontFamily.Monospace else null,
                                 background = if (run.code) codeBackground
+                                else androidx.compose.ui.graphics.Color.Unspecified,
+                                color = if (run.code) codeColor
                                 else androidx.compose.ui.graphics.Color.Unspecified,
                             ),
                         ) { append(run.text) }
@@ -636,21 +709,27 @@ private fun MarkdownText(text: String) {
 @Composable
 private fun ToolChip(name: String) {
     val s = LocalStrings.current
-    Row(
-        modifier = Modifier
-            .padding(top = 4.dp)
-            .clip(RoundedCornerShape(50))
-            .background(MaterialTheme.colorScheme.surface)
-            .padding(horizontal = 8.dp, vertical = 3.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    Surface(
+        modifier = Modifier.padding(top = 6.dp),
+        shape = MaterialTheme.shapes.small,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
     ) {
-        Text("⚙", style = MaterialTheme.typography.labelSmall)
-        Text(
-            s.toolLabels[name] ?: name,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                Icons.Filled.Build,
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+            )
+            Text(
+                s.toolLabels[name] ?: name,
+                style = MaterialTheme.typography.labelMedium,
+            )
+        }
     }
 }
 

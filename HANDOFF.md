@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-29 (релиз v0.1.7). Прочитай это, потом docs/ARCHITECTURE.md, docs/M11_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-11-29 (v0.1.8 собрана и проверена, публикация — по команде). Прочитай это, потом docs/ARCHITECTURE.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -11,8 +11,14 @@
 
 - Локальный репо: `F:\My Projects\AgentDroid` (Windows, Git Bash)
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
-- Релиз: **v0.1.7** опубликован 2026-11-29, APK — `dist/AgentDroid-0.1.7.apk`,
-  релиз-ноты — `docs/RELEASE_0.1.7.md`, история — `CHANGELOG.md`. Теги:
+- Последний опубликованный релиз: **v0.1.7** (2026-11-29), APK —
+  `dist/AgentDroid-0.1.7.apk`, ноты — `docs/RELEASE_0.1.7.md`.
+- **v0.1.8** (versionCode 9) готова локально: `dist/AgentDroid-0.1.8.apk`,
+  ноты — `docs/RELEASE_0.1.8.md`, отчёт — `docs/M12_REPORT.md`. Это
+  Material 3 проход по UI + настройки темы; тесты 120/120 и Rust 23/23.
+  Публикация, тег `v0.1.8` и GitHub Release — только после явного согласия
+  пользователя.
+  История и теги опубликованного: `CHANGELOG.md`,
   `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`, `v0.1.7`.
 - main: последний коммит — полировка Trust-экрана (см. `git log --oneline`).
 - Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)
@@ -50,7 +56,8 @@
 | M10 | Файлы: `fs_delete` / `fs_rename` / `fs_mkdir` + относительные подпути, удаление — Sensitive по пути | ✅ E2E: папка `probe`, `notes.txt` («hi»), переименование, удаление |
 | M11 | Файлы-2: `fs_copy`, `fs_move` (Sensitive, без «Всегда»), `fs_tree`; буфер обмена `clipboard_write` / `clipboard_read` | ✅ E2E: hello.txt→hello2.txt=9 байт, move в moved.txt, tree, Hello42 записан и прочитан |
 | M9 | Действия на экране: `screen_tap` / `screen_type` / `screen_scroll`, второй тумблер, грант на подпись | ✅ E2E: тап по «Settings», ввод `hello`, скролл, «Всегда» → отзыв гранта |
-| M9 | Plugin SDK | ❌ НЕ НАЧАТ |
+| M13 | Plugin SDK | ❌ НЕ НАЧАТ |
+| M12 | Material 3 UI: TopAppBar, ListItem, ModalBottomSheet, segmented buttons, цветовые роли, тема System/Light/Dark + Material You | ✅ E2E: светлая/тёмная тема, все 3 вкладки, шторка сессий, диалоги; скриншоты 72–78 |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
 

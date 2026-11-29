@@ -4,6 +4,32 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
+## [0.1.8] — 2026-11-29
+
+### Changed
+
+- The whole UI now follows Material 3: `TopAppBar` on every screen,
+  `ListItem`-based sessions sheet, audit log and trust rows, segmented buttons
+  for language and theme, suggestion chips for models, tonal badges built from
+  `colorScheme` roles.
+- Message bubbles use primary/surfaceContainerHigh with matching `on*` content
+  colors; metadata and inline code stay readable on colored bubbles.
+- Edge-to-edge: inner app bars no longer re-apply the status-bar inset,
+  system bar icons follow the in-app theme instead of only the system mode,
+  and Scaffold insets are consumed so `imePadding()` no longer leaves a gap
+  between the input bar and the keyboard.
+- Permission and preset dialogs scroll when their text is long.
+
+### Added
+
+- Appearance settings: System / Light / Dark, persisted and applied without an
+  Activity restart.
+- Independent Material You toggle on Android 12+ (baseline palette when off).
+
+### Tests
+
+- Kotlin 120/120, Rust 23/23 (no logic changes).
+
 ## [0.1.7] — 2026-11-29
 
 ### Added

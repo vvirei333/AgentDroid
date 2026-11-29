@@ -50,6 +50,7 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | M9 | Screen actions (`screen_tap`, `screen_type`, `screen_scroll`) behind a second switch: per-label confirmation, password fields masked | [docs/M9_REPORT.md](docs/M9_REPORT.md) |
 | M10 | File management (`fs_delete`, `fs_rename`, `fs_mkdir`), relative subpaths, per-path delete grants | [docs/M10_REPORT.md](docs/M10_REPORT.md) |
 | M11 | Copy/move (`fs_copy`, `fs_move`), folder tree (`fs_tree`), clipboard read/write | [docs/M11_REPORT.md](docs/M11_REPORT.md) |
+| M12 | Material 3 UI pass: app bars, lists, sheets, dialogs, color roles, theme + Material You settings | [docs/M12_REPORT.md](docs/M12_REPORT.md) |
 
 ## What it looks like
 
@@ -96,6 +97,20 @@ accessibility screen reading → audit log → multi-session chat → EN/RU inte
 | Clipboard write shows the text | Clipboard read warns | Round-trip verified |
 |--------------------------------|----------------------|---------------------|
 | ![cw](docs/screenshots/69_clipboard_write_permission.png) | ![cr](docs/screenshots/70_clipboard_read_permission.png) | ![rt](docs/screenshots/71_clipboard_roundtrip.png) |
+
+### Material 3 redesign (0.1.8)
+
+| Welcome (dark) | Welcome (light) | Sessions sheet |
+|----------------|-----------------|----------------|
+| ![dark](docs/screenshots/72_m3_welcome_dark.png) | ![light](docs/screenshots/75_m3_welcome_light.png) | ![sessions](docs/screenshots/77_m3_sessions_sheet.png) |
+
+| Settings (dark) | Settings (light) |
+|-----------------|------------------|
+| ![settings-dark](docs/screenshots/73_m3_settings_dark.png) | ![settings-light](docs/screenshots/74_m3_settings_light.png) |
+
+| Audit log (light) | Audit log (dark) | Permission dialog |
+|-------------------|------------------|-------------------|
+| ![audit-light](docs/screenshots/76_m3_activity_light.png) | ![audit-dark](docs/screenshots/78_m3_activity_dark.png) | ![dialog](docs/screenshots/79_m3_permission_dialog.png) |
 
 ## Architecture
 
@@ -170,7 +185,7 @@ rust/
   agent-core/        ContextComposer (history budgeting)
   providers/         OpenAI-compatible adapter (SSE, tool calls, CompatProfile)
   agentdroid-ffi/    UniFFI boundary: ChatRuntime / ChatStream
-docs/                ARCHITECTURE, M1–M11 reports, TECH_DEBT, release notes, screenshots
+docs/                ARCHITECTURE, M1–M12 reports, TECH_DEBT, release notes, screenshots
 dist/                locally built release APKs (git-ignored)
 scripts/             build-rust.sh (tests + cross-compile + bindings)
 ```
@@ -218,7 +233,7 @@ installing by hand, not acceptable for a store submission. Full history:
 - [ ] M7: desktop experience — DeX, multi-panel layout, keyboard shortcuts
 - [x] M8: Accessibility module (screen-to-XML) — shipped, read-only
 - [ ] M8.1: act on the screen (tap / type) — Critical risk, confirmation per action
-- [ ] M12: Plugin SDK — stabilize internal Plugin API, docs, samples
+- [ ] M13: Plugin SDK — stabilize internal Plugin API, docs, samples
 - [ ] Termux: richer allowlist ops, termux-side timeout hardening
 - [ ] Token-based context budgeting (M1 crude message-count budget today)
 - [ ] CI (GitHub Actions): Rust tests + Android build + unit tests
