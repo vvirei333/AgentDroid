@@ -23,6 +23,10 @@ object ToolTargets {
             "search_web" -> WebQueryValidation.normalizeQuery(obj.optString("query"))
             "open_maps" -> WebQueryValidation.normalizeQuery(obj.optString("query"))
             "create_calendar_event" -> "calendar"
+            "set_timer" -> "timer"
+            "open_dialer" -> PhoneValidation.normalizeNumber(obj.optString("phone_number"))
+            "compose_sms" -> PhoneValidation.normalizeNumber(obj.optString("phone_number"))
+            "open_settings" -> SettingsValidation.normalizePage(obj.optString("page"))
             // Screen actions: the grant is tied to THE label/field the user
             // approved, never to the whole screen.
             "screen_tap" -> labelTarget(obj.optString("text"))
@@ -63,6 +67,22 @@ object ToolTargets {
             }
             "share_text" -> obj.optString("text").trim()
                 .replace(Regex("\\s+"), " ").take(80).takeIf { it.isNotEmpty() }
+            "set_timer" -> {
+                val seconds = obj.optInt("seconds", -1)
+                if (seconds in 60..86400) {
+                    val pretty = if (seconds % 60 == 0) "${seconds / 60} min" else "$seconds s"
+                    val label = obj.optString("label").trim().take(60)
+                    if (label.isEmpty()) "timer · $pretty" else "timer · $pretty · $label"
+                } else null
+            }
+            "open_dialer" -> PhoneValidation.normalizeNumber(obj.optString("phone_number"))
+            "compose_sms" -> {
+                val number = PhoneValidation.normalizeNumber(obj.optString("phone_number"))
+                val preview = obj.optString("text").trim()
+                    .replace(Regex("\\s+"), " ").take(80)
+                if (number == null) null else "$number · $preview"
+            }
+            "open_settings" -> SettingsValidation.normalizePage(obj.optString("page"))
             "screen_tap" -> labelTarget(obj.optString("text"))
             "screen_type" -> labelTarget(obj.optString("field")) ?: "any editable field"
             "screen_scroll" -> scrollTarget(obj.optString("direction"))

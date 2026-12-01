@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.text.Html
+import app.agentdroid.BuildConfig
 import app.agentdroid.core.log.AppLog
 import app.agentdroid.core.model.RiskLevel
 import app.agentdroid.core.model.Tool
@@ -251,7 +252,7 @@ class WebFetchTool : Tool {
         private const val MAX_REDIRECTS = 3
         private const val USER_AGENT =
             "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 " +
-                "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36 AgentDroid/0.1.11"
+                "(KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36 AgentDroid/${BuildConfig.VERSION_NAME}"
     }
 }
 

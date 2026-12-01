@@ -27,6 +27,10 @@ object PlatformCapabilities {
         "share_text",
         "open_maps",
         "get_device_status",
+        "set_timer",
+        "open_dialer",
+        "compose_sms",
+        "open_settings",
     )
 
     /** The capability switch a tool depends on, or null when it needs none. */

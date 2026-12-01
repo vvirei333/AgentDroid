@@ -98,7 +98,8 @@ class PlatformCapabilitiesTest {
         listOf(
             "get_device_info", "list_apps", "open_url", "open_app", "set_alarm",
             "search_web", "web_fetch", "create_calendar_event", "share_text",
-            "open_maps", "get_device_status",
+            "open_maps", "get_device_status", "set_timer", "open_dialer",
+            "compose_sms", "open_settings",
         ).forEach {
             assertTrue(it, PlatformCapabilities.hasGrant(it, false, caps()))
         }

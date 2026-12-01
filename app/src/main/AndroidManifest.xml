@@ -13,7 +13,8 @@
         - Termux for the optional module;
         - launcher activities (list_apps / open_app);
         - browsers for http/https links (open_url);
-        - calendar editor, share sheet, maps and the clock app.
+        - calendar editor, share sheet, maps, the clock app, the dialer and the
+          SMS composer.
     -->
     <queries>
         <package android:name="com.termux" />
@@ -31,6 +32,17 @@
         </intent>
         <intent>
             <action android:name="android.intent.action.SET_ALARM" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SET_TIMER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.DIAL" />
+            <data android:scheme="tel" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.SENDTO" />
+            <data android:scheme="smsto" />
         </intent>
         <!-- Calendar editor, share sheet and maps app for the daily tools. -->
         <intent>

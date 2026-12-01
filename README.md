@@ -7,12 +7,13 @@ Open-source agentic platform for Android. The user brings their own LLM API key
 (BYOK) — all inference runs on the user's chosen API, the app itself is just a
 client / orchestrator. No backend, no accounts, no telemetry.
 
-**Status: M1–M15 shipped, v0.1.11 released; Plugin SDK v1 executes signed third-party tools.** Verified on-device (Redmi 10C,
+**Status: M1–M16 shipped, v0.1.12 released; Plugin SDK v1 executes signed third-party tools.** Verified on-device (Redmi 10C,
 Android 16 / SDK 36): streaming chat → agent loop with tool calling → permission
 manager with scoped persistent grants → Trust Screen → SAF + MediaStore file
 tools (including copy/move/tree and clipboard) → allowlisted Termux → device
 actions (browser, app launch, alarms) → daily-driver tools (browser search,
 public page reader, calendar, share sheet, maps, battery/network/sound status)
+→ phone essentials (timer, dialer, SMS composer, settings shortcuts)
 → accessibility screen reading and screen actions → audit log → multi-session
 chat → signed plugins with a bound AIDL service and per-plugin signer pinning
 → EN/RU interface → Material 3 UI with System/Light/Dark and Material You.
@@ -62,6 +63,7 @@ chat → signed plugins with a bound AIDL service and per-plugin signer pinning
 | M13.5 | Frozen tool/plugin API v1: versioned `ToolSpec`, manifest schema + codec, host-side target extraction | [docs/PLUGIN_API.md](docs/PLUGIN_API.md) |
 | M14 | Plugin SDK v1: signed plugin APKs, bound AIDL service, per-plugin signer pinning, enable/disable, stale-tool revalidation | [docs/PLUGIN_API.md](docs/PLUGIN_API.md) |
 | M15 | Daily-driver tools: `search_web`, SSRF-safe `web_fetch`, calendar insert, share sheet, maps, read-only device status | [docs/DEVICE_ACTIONS.md](docs/DEVICE_ACTIONS.md) |
+| M16 | Phone essentials: `set_timer`, `open_dialer`, `compose_sms`, `open_settings`; confirmation-gated, no dangerous permissions | [docs/DEVICE_ACTIONS.md](docs/DEVICE_ACTIONS.md) |
 
 ## What it looks like
 
@@ -117,6 +119,16 @@ search opens the browser (the agent does not pretend to read the results);
 `get_device_status` is read-only.
 
 ![daily tools in Trust](docs/screenshots/86_m15_daily_tools.png)
+
+### Phone essentials (0.1.12)
+
+`set_timer` creates a real countdown through the system clock app (and falls
+back to a prefilled timer if the app refuses silent creation). `open_dialer`
+and `compose_sms` only prefill the number and text — the user still presses
+Call or Send. `open_settings` opens a closed whitelist of system pages and
+never flips a switch. No call, SMS, contacts or location permission is added.
+
+![phone tools in Trust](docs/screenshots/87_m16_phone_tools.png)
 
 ### Plugin SDK (0.1.10)
 
@@ -252,7 +264,7 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 ```
 
 Logs: app-private `files/logs/app.log` (rotated, secrets redacted) + logcat
-tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 215 JVM) and
+tag `AgentDroid.*`. Tests: `./gradlew testDebugUnitTest` (Kotlin 219 JVM) and
 `cargo test --workspace` in `rust/` (23). Instrumented tests run on a connected
 device: `./gradlew connectedDebugAndroidTest` (9 tests: Room round-trip,
 1→2 migration, activity launch, PackageManager signing metadata, real plugin

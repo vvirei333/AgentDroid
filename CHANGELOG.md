@@ -4,6 +4,36 @@ All notable changes to AgentDroid. Versions are `0.MINOR.PATCH` while the app is
 pre-1.0. Every entry below was built, installed and exercised on a physical
 device (Redmi 10C, Android 16) — nothing here is "written but never run".
 
+## [0.1.12] — 2026-12-01
+
+### Added
+
+- Phone essentials: `set_timer` creates a real countdown through the system
+  clock app, `open_dialer` prefills a number, `compose_sms` opens the SMS
+  composer with a recipient and body, and `open_settings` opens a closed
+  whitelist of system settings pages. Dialer and SMS never place a call or
+  send a message; the user confirms in the system UI.
+- Package-visibility queries for `SET_TIMER`, `DIAL`/`tel` and
+  `SENDTO`/`smsto`; no new dangerous permissions.
+- The HTTP user agent now takes the version from `BuildConfig` instead of a
+  hard-coded string.
+
+### Tests
+
+- Kotlin **219/219** JVM (app 169, core:model 8, fs 13, termux 16,
+  accessibility 13), 0 failures. New `PhoneToolsTest` covers number
+  normalization, SMS length, the settings allowlist and scoped targets.
+- Temporary device smoke (removed after the run) **4/4** on the Redmi 10C,
+  Android 16: `set_timer(120)` created a visible countdown, `open_dialer` and
+  `compose_sms` opened with `+79991234567`, and `open_settings("wifi")`
+  opened Wi-Fi settings.
+
+### Security
+
+- `open_dialer` and `compose_sms` are Sensitive and target-scoped to the
+  normalized number; they add no `CALL_PHONE`, `SEND_SMS` or `READ_CONTACTS`
+  permission. `set_timer` is Sensitive; `open_settings` is ReadOnly and never
+  changes a setting.
 ## [0.1.11] — 2026-11-30
 
 ### Added
