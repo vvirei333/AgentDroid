@@ -23,6 +23,8 @@ device (Redmi 10C, Android 16) — nothing here is "written but never run".
 - Kotlin **219/219** JVM (app 169, core:model 8, fs 13, termux 16,
   accessibility 13), 0 failures. New `PhoneToolsTest` covers number
   normalization, SMS length, the settings allowlist and scoped targets.
+- CI [46568068507](https://github.com/vvirei333/AgentDroid/actions/runs/46568068507):
+  219 JVM and 9/9 instrumented on the API 35 emulator; signed release APK verified.
 - Temporary device smoke (removed after the run) **4/4** on the Redmi 10C,
   Android 16: `set_timer(120)` created a visible countdown, `open_dialer` and
   `compose_sms` opened with `+79991234567`, and `open_settings("wifi")`

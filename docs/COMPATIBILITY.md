@@ -14,6 +14,7 @@ result.
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | `:app:connectedDebugAndroidTest` | Pass: 9/9 instrumented tests (Room round-trip, audit ordering, 1→2 migration, activity launch, PackageManager signer/APK metadata, real plugin bind/IPC, grant/tool construction, changed-signer detection, stale-tool rejection after disable) |
 | Android 15 (API 35) | GitHub Actions emulator (`google_apis`, x86_64) | CI run [46313182034](https://github.com/vvirei333/AgentDroid/actions/runs/46313182034), `connectedDebugAndroidTest` (0.1.10) | Pass: 9/9 app instrumented tests (incl. Room 1→2 migration, signer metadata, real plugin bind/IPC and stale-tool rejection); release APK signed with the release key |
 | Android 15 (API 35) | GitHub Actions emulator (`google_apis`, x86_64) | CI run [46318054181](https://github.com/vvirei333/AgentDroid/actions/runs/46318054181), 0.1.11 | Pass: 215 JVM tests and 9/9 instrumented tests; signed release APK verified |
+| Android 15 (API 35) | GitHub Actions emulator (`google_apis`, x86_64) | CI run [46568068507](https://github.com/vvirei333/AgentDroid/actions/runs/46568068507), 0.1.12 | Pass: 219 JVM tests and 9/9 instrumented tests; signed release APK verified |
 | Android 16 (SDK 36) | Redmi 10C (`a7c48a2`), HyperOS | 0.1.12 release APK, temporary `PhoneToolsSmokeTest` (removed) | Pass: 4/4 — `set_timer(120)` created a visible countdown; `open_dialer` and `compose_sms` opened with `+79991234567`; `open_settings("wifi")` opened Wi-Fi settings |
 
 ## Not verified yet

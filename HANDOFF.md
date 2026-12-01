@@ -1,6 +1,6 @@
 # AgentDroid — Handoff для следующего агента
 
-Дата передачи: 2026-11-30 (v0.1.11 собрана; M13/M13.5/M14/M15 закрыты). Прочитай это, потом docs/ARCHITECTURE.md, docs/COMPATIBILITY.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
+Дата передачи: 2026-12-01 (v0.1.12 собрана; M13/M13.5/M14/M15/M16 закрыты). Прочитай это, потом docs/ARCHITECTURE.md, docs/COMPATIBILITY.md, docs/M12_REPORT.md и docs/M*_REPORT.md.
 
 ## 1. Что это и где
 
@@ -11,15 +11,21 @@
 
 - Локальный репо: `F:\My Projects\AgentDroid` (Windows, Git Bash)
 - GitHub: `https://github.com/vvirei333/AgentDroid` (аккаунт vvirei333, gh CLI авторизован)
-- **v0.1.11** (versionCode 12) — текущая сборка: daily-driver tools
+- **v0.1.12** (versionCode 13) — текущая сборка: phone essentials
+  (`set_timer`, `open_dialer`, `compose_sms`, `open_settings`), 219 JVM.
+  APK — `dist/AgentDroid-0.1.12.apk`, ноты — `docs/RELEASE_0.1.12.md`,
+  SHA-256 — `7FA718E359A581AB7DA1A294DA4CEEB13EC6484E13C35DB872EAED207223B049`,
+  размер `8,256,889` байт. Опубликован 2026-12-01:
+  https://github.com/vvirei333/AgentDroid/releases/tag/v0.1.12; CI
+  [46568068507](https://github.com/vvirei333/AgentDroid/actions/runs/46568068507)
+  — 219 JVM и 9/9 instrumented на API 35.
+- Предыдущий опубликованный: **v0.1.11** (тег `v0.1.11`) — daily-driver tools
   (`search_web`, `web_fetch`, `create_calendar_event`, `share_text`,
   `open_maps`, `get_device_status`), 215 JVM + 9 instrumented. APK —
   `dist/AgentDroid-0.1.11.apk`, ноты — `docs/RELEASE_0.1.11.md`,
   SHA-256 — `784A367E4FEADBE2A520AFAEBA9357CEFA4340505C7E70CA185BB33E2D7EE823`,
-  размер `8,256,757` байт. Опубликован 2026-11-30:
-  https://github.com/vvirei333/AgentDroid/releases/tag/v0.1.11; CI
-  [46318054181](https://github.com/vvirei333/AgentDroid/actions/runs/46318054181)
-  — 215 JVM и 9/9 instrumented на API 35.
+  размер `8,256,757` байт:
+  https://github.com/vvirei333/AgentDroid/releases/tag/v0.1.11.
 - Предыдущий опубликованный: **v0.1.10** (тег `v0.1.10`, Plugin SDK).
 - **v0.1.8** (versionCode 9) опубликована 2026-11-29: `dist/AgentDroid-0.1.8.apk`,
   ноты — `docs/RELEASE_0.1.8.md`, отчёт — `docs/M12_REPORT.md`. Это
@@ -28,11 +34,11 @@
   SHA-256 APK — `05786123D5A4F1E2258BAAA1D911EC5F5F824443AE688E54AD5342A0EA62E62D`.
   История и теги опубликованного: `CHANGELOG.md`,
   `v0.1.0`, `v0.1.2`, `v0.1.3`, `v0.1.4`, `v0.1.5`, `v0.1.6`, `v0.1.7`, `v0.1.8`.
-- main: M13/M13.5/M14/M15 закрыты. M15 — daily-driver tools: браузерный
-  поиск, SSRF-safe чтение публичной страницы, календарь, share sheet, карты,
-  read-only статус устройства. 215 JVM-тестов, 9 instrumented на Redmi 10C;
-  release APK — `app/build/outputs/apk/release/app-release.apk`, 0.1.11
-  опубликована. Следующий шаг — M7 (DeX/desktop) и новые daily-driver сценарии.
+- main: M13/M13.5/M14/M15/M16 закрыты. M16 — phone essentials: таймер,
+  звонилка с номером, SMS-композер и быстрые системные настройки. 219 JVM-тестов,
+  4/4 device smoke на Redmi 10C; release APK —
+  `app/build/outputs/apk/release/app-release.apk`, 0.1.12. Следующий шаг —
+  M7 (DeX/desktop) и новые daily-driver сценарии.
 - **Лицензия: Apache-2.0** (`LICENSE`, `NOTICE`, аудит зависимостей —
   `docs/THIRD_PARTY_LICENSES.md`).
 - Опубликованы: **v0.1.4** (полировка Trust + UX чата, APK на GitHub Releases)
@@ -75,6 +81,7 @@
 | M13.5 | Заморозка tool/plugin API: `ToolSpec` v1, манифест v1 + кодек, host-side извлечение target, APK-подпись как корень доверия | ✅ API v1, манифест, loader и AIDL-контракт покрыты тестами |
 | M14 | Plugin SDK: загрузчик, discovery, bound service, trust UI, примеры | ✅ E2E на Redmi: sample `echo_say` через Binder, enable/disable, signer change, tool в Trust; 207 JVM + 9 instrumented |
 | M15 | Daily-driver tools: `search_web`, `web_fetch`, `create_calendar_event`, `share_text`, `open_maps`, `get_device_status` | ✅ smoke на Redmi: статус, example.com, календарь, карты, share, поиск; 215 JVM + 9 instrumented |
+| M16 | Phone essentials: `set_timer`, `open_dialer`, `compose_sms`, `open_settings` | ✅ smoke на Redmi: таймер 2 мин создан (виден отсчёт), звонилка и SMS с `+79991234567`, Wi-Fi настройки; 219 JVM, 4/4 device |
 
 ## 3. Архитектура (читай docs/ARCHITECTURE.md полностью)
 
